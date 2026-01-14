@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge"
 import { GAMES_DB, type GameStatsTable, getGameResults, getGameStats } from "@/utils/db.ts"
 import { Brain, Calendar, Target, Trophy, Zap } from "lucide-react"
 
+// TODO: Data fetching • Correct usage of mount effect. •	Consider TanStack Query for better caching.
+
 export const Route = createFileRoute("/stats")({
   component: RouteComponent,
 })

@@ -94,33 +94,8 @@ function RouteComponent() {
   )
 }
 
-// const GameCardList: React.FC = () => {
-//   return (
-//     <>
-//       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-//         {games.map((game: Game) => (
-//           <GameCard key={game.id} game={game} />
-//         ))}
-//       </div>
-//     </>
-//   )
-// }
-//
-// const GameCard: React.FC = ({ game }: { game: Game }) => {
-//   return (
-//     <Link to={`/games/${game.id}`}>
-//       <Card className="relative overflow-hidden">
-//         <CardHeader>
-//           <CardTitle>{game.title}</CardTitle>
-//           <CardDescription>{game.description}</CardDescription>
-//         </CardHeader>
-//         <CardFooter>
-//           <CardAction>Play now →</CardAction>
-//         </CardFooter>
-//       </Card>
-//     </Link>
-//   )
-// }
+// Consolidate today's progress fetching into the RouteComponent and pass
+// the data down to GameCardList to avoid duplicate IDB calls on every mount.
 const GameCardList: React.FC = () => {
   const [gameCompletions, setGameCompletions] = useState<Record<number, boolean>>({})
 

@@ -10,7 +10,7 @@ export const Route = createFileRoute("/")({
   component: Home,
 })
 
-// gamesTs          → lookup table
+// games          → lookup table
 // game_results   → per-game per-day rows (truth)
 // game_stats     → cached totals & streaks
 

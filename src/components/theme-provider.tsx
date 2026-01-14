@@ -1,4 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react"
+// TODO: Add a listener to window.matchMedia("(prefers-color-scheme: dark)") so
+//       the app updates immediately when the user changes their OS theme while
+//       theme === "system".
 
 type Theme = "dark" | "light" | "system"
 
