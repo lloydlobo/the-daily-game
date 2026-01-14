@@ -1,15 +1,20 @@
 // src/routes/games/connections.tsx
-import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
-import { type GamesTableRow, getGameLoaderData, insertGameResult, updateGameStats } from "@/utils/db"
-import { createFileRoute } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button"
-import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils.ts"
-import { get, update } from "idb-keyval"
-import { getTodayString } from "@/utils/date.ts"
+import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
+import {
+  type GamesTableRow,
+  getGameLoaderData,
+  getGameMetadata,
+  insertGameResult,
+  saveGameMetadata,
+  updateGameStats,
+} from "@/utils/db"
+import { createFileRoute } from "@tanstack/react-router"
+import { useEffect, useMemo, useState } from "react"
 
 // Game ID for this route
-export const gameId = "connections"
+export const gameCodeUrl = "connections" // game code
 
 // Categories for the puzzle
 type Category = {
@@ -33,28 +38,12 @@ type Metadata = {
   completed: boolean
 }
 
-const metadataKey = "game_metadata_connections"
-
-async function getMetadata(gameIdNum: number): Promise<Metadata | null> {
-  const rows: Record<string, Metadata> = (await get(metadataKey)) || {}
-  const key = `${gameIdNum}|${getTodayString()}`
-  return rows[key] ?? null
-}
-
-async function saveMetadata(gameIdNum: number, data: Metadata) {
-  const key = `${gameIdNum}|${getTodayString()}`
-  await update(metadataKey, (rows: Record<string, Metadata> = {}) => {
-    rows[key] = data
-    return rows
-  })
-}
-
 // ----------------------
 // Route definition
 // ----------------------
-export const Route = createFileRoute(`/games/${gameId}`)({
+export const Route = createFileRoute(`/games/${gameCodeUrl}`)({
   loader: async () => {
-    return await getGameLoaderData(gameId)
+    return await getGameLoaderData(gameCodeUrl)
   },
   component: RouteComponent,
 })
@@ -63,7 +52,7 @@ export const Route = createFileRoute(`/games/${gameId}`)({
 // Main route component
 // ----------------------
 function RouteComponent() {
-  const { game, todayResult } = Route.useLoaderData()
+  const { game } = Route.useLoaderData()
   const title = game.name
 
   return (
@@ -87,12 +76,19 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
   const [mistakes, setMistakes] = useState(0)
   const [completed, setCompleted] = useState(false)
 
-  const allWords = categories.flatMap((cat) => cat.words).sort(() => Math.random() - 0.5)
+  // State persistence • Correct usage, but revealed a logic bug. •	Fix word reshuffling bug.
+  //
+  // Problem: allWords is recalculated and sorted randomly on every render.
+  //          This causes the game board to shuffle every time a user selects a word.
+  //
+  // Fix:     Wrap allWords in useMemo so it stays stable across renders unless the categories themselves change.
+  const allWords = useMemo(() => categories.flatMap((cat) => cat.words).sort(() => Math.random() - 0.5), [categories])
 
   // Load persisted metadata on mount
   useEffect(() => {
     const loadMetadata = async () => {
-      const metadata = await getMetadata(game.id)
+      // const metadata = await getMetadata(game.id)
+      const metadata = await getGameMetadata<Metadata>(gameCodeUrl, game.id)
       if (metadata) {
         setSelected(metadata.selected)
         setSolved(metadata.solved)
@@ -133,10 +129,22 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
       const win = newSolved.length === 4
       await insertGameResult(game.id, { win, score: newMistakes })
       await updateGameStats(game.id, win)
-      await saveMetadata(game.id, { selected: [], solved: newSolved, mistakes: newMistakes, completed: true })
+      // await saveMetadata(game.id, { selected: [], solved: newSolved, mistakes: newMistakes, completed: true })
+      await saveGameMetadata<Metadata>(gameCodeUrl, game.id, {
+        selected: [],
+        solved: newSolved,
+        mistakes: newMistakes,
+        completed: true,
+      })
       setCompleted(true)
     } else {
-      await saveMetadata(game.id, { selected: [], solved: newSolved, mistakes: newMistakes, completed: false })
+      // await saveMetadata(game.id, { selected: [], solved: newSolved, mistakes: newMistakes, completed: false })
+      await saveGameMetadata<Metadata>(gameCodeUrl, game.id, {
+        selected: [],
+        solved: newSolved,
+        mistakes: newMistakes,
+        completed: false,
+      })
     }
   }
 
@@ -158,7 +166,13 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
 
         <Button
           onClick={async () => {
-            await saveMetadata(game.id, { selected: [], solved: [], mistakes: 0, completed: false })
+            // await saveMetadata(game.id, { selected: [], solved: [], mistakes: 0, completed: false })
+            await saveGameMetadata<Metadata>(gameCodeUrl, game.id, {
+              selected: [],
+              solved: [],
+              mistakes: 0,
+              completed: false,
+            })
             setSelected([])
             setSolved([])
             setMistakes(0)

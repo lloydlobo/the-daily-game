@@ -26,7 +26,7 @@ export type GameStatsTableRow = {
   updatedAt?: string // ISO 8601
 }
 
-// gamesTs table
+// games table
 export type GamesTable = {
   [id: number]: GamesTableRow
 }
@@ -57,6 +57,26 @@ export async function getGameResults(): Promise<GameResultsTable | undefined> {
 
 export async function getGameStats(): Promise<GameStatsTable | undefined> {
   return await get(idbGameStatsKey)
+}
+
+export function getTodayGameResultKey(gameId: number) {
+  return `${gameId}|${getTodayString()}`
+}
+
+export async function getGameMetadata<T>(gameCode: string, gameId: number): Promise<T | null> {
+  const metadataKey = `game_metadata_${gameCode}`
+  const rows: Record<string, T> = (await get(metadataKey)) || {}
+  const key = getTodayGameResultKey(gameId)
+  return rows[key] ?? null
+}
+
+export async function saveGameMetadata<T>(gameCode: string, gameId: number, data: T): Promise<void> {
+  const metadataKey = `game_metadata_${gameCode}`
+  const key = getTodayGameResultKey(gameId)
+  await update(metadataKey, (rows: Record<string, T> = {}) => {
+    rows[key] = data
+    return rows
+  })
 }
 
 export const GAMES_DB: GamesTable = {
@@ -141,10 +161,6 @@ export async function getTodayResult(gameId: number): Promise<GameResultsTableRo
   const rows = await getGameResults()
   const rowKey = getTodayGameResultKey(gameId)
   return rows?.[rowKey] ?? null
-}
-
-export function getTodayGameResultKey(gameId: number) {
-  return `${gameId}|${getTodayString()}`
 }
 
 export async function getGameLoaderData(code: string): Promise<{

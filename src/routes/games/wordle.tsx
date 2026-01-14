@@ -1,16 +1,21 @@
 import { Button } from "@/components/ui/button"
-import { useEffect, useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
 import { GameTitleBar } from "@/routes/games/-components/game-title-bar.tsx"
-import { type GamesTableRow, getGameLoaderData, insertGameResult, updateGameStats } from "@/utils/db.ts"
-import { get, update } from "idb-keyval"
-import { getTodayString } from "@/utils/date.ts"
+import {
+  type GamesTableRow,
+  getGameLoaderData,
+  getGameMetadata,
+  insertGameResult,
+  saveGameMetadata,
+  updateGameStats,
+} from "@/utils/db.ts"
+import { createFileRoute } from "@tanstack/react-router"
+import { useEffect, useState } from "react"
 
-export const gameId = "wordle"
+export const gameCodeUrl = "wordle"
 
-export const Route = createFileRoute(`/games/${gameId}`)({
+export const Route = createFileRoute(`/games/${gameCodeUrl}`)({
   loader: async () => {
-    return await getGameLoaderData(gameId)
+    return await getGameLoaderData(gameCodeUrl)
   },
   component: RouteComponent,
 })
@@ -28,28 +33,11 @@ function RouteComponent() {
   )
 }
 
-// ---- Route-local metadata table ----
 type Metadata = {
   guesses: string[]
   currentGuess: string
   completed: boolean
   won: boolean
-}
-
-const metadataKey = "game_metadata_wordle"
-
-async function getMetadata(gameIdNum: number): Promise<Metadata | null> {
-  const rows: Record<string, Metadata> = (await get(metadataKey)) || {}
-  const key = `${gameIdNum}|${getTodayString()}`
-  return rows[key] ?? null
-}
-
-async function saveMetadata(gameIdNum: number, data: Metadata) {
-  const key = `${gameIdNum}|${getTodayString()}`
-  await update(metadataKey, (rows: Record<string, Metadata> = {}) => {
-    rows[key] = data
-    return rows
-  })
 }
 
 type WordleProps = {
@@ -66,7 +54,7 @@ const Wordle = ({ game }: WordleProps) => {
   // Load persisted metadata on mount
   useEffect(() => {
     const loadMetadata = async () => {
-      const metadata = await getMetadata(game.id)
+      const metadata = await getGameMetadata<Metadata>(gameCodeUrl, game.id)
       if (metadata) {
         setGuesses(metadata.guesses)
         setCurrentGuess(metadata.currentGuess)
@@ -88,7 +76,7 @@ const Wordle = ({ game }: WordleProps) => {
       completed: true,
       won: isWin,
     }
-    await saveMetadata(game.id, metadata)
+    await saveGameMetadata(gameCodeUrl, game.id, metadata)
     setCompleted(true)
     setWon(isWin)
   }
@@ -114,7 +102,7 @@ const Wordle = ({ game }: WordleProps) => {
             completed: false,
             won: false,
           }
-          await saveMetadata(game.id, metadata)
+          await saveGameMetadata(gameCodeUrl, game.id, metadata)
         }
       }
     } else if (key === "DEL") {
@@ -173,7 +161,7 @@ const Wordle = ({ game }: WordleProps) => {
           <p className="mb-2 text-lg font-semibold">{won ? "You won!" : `The word was ${target}`}</p>
           <button
             onClick={async () => {
-              await saveMetadata(game.id, {
+              await saveGameMetadata(gameCodeUrl, game.id, {
                 guesses: [],
                 currentGuess: "",
                 completed: false,

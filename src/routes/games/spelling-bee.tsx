@@ -1,16 +1,21 @@
 // routes/games/spelling-bee.tsx
 import { Button } from "@/components/ui/button"
 import { GameTitleBar } from "@/routes/games/-components/game-title-bar.tsx"
-import { getTodayString } from "@/utils/date.ts"
-import { type GamesTableRow, getGameLoaderData, insertGameResult, updateGameStats } from "@/utils/db"
+import {
+  type GamesTableRow,
+  getGameLoaderData,
+  getGameMetadata,
+  insertGameResult,
+  saveGameMetadata,
+  updateGameStats,
+} from "@/utils/db"
 import { createFileRoute } from "@tanstack/react-router"
-import { get, update } from "idb-keyval"
 import { useEffect, useState } from "react"
 
-export const gameId = "spelling-bee"
+export const gameCodeUrl = "spelling-bee"
 
-export const Route = createFileRoute(`/games/${gameId}`)({
-  loader: async () => getGameLoaderData(gameId),
+export const Route = createFileRoute(`/games/${gameCodeUrl}`)({
+  loader: async () => getGameLoaderData(gameCodeUrl),
   component: RouteComponent,
 })
 
@@ -37,29 +42,13 @@ type Metadata = {
   finishedAt: string
 }
 
-const metadataKey = "game_metadata_spelling-bee"
-
-async function getMetadata(gameIdNum: number): Promise<Metadata | null> {
-  const rows: Record<string, Metadata> = (await get(metadataKey)) || {}
-  const key = `${gameIdNum}|${getTodayString()}`
-  return rows[key] ?? null
-}
-
-async function saveMetadata(gameIdNum: number, data: Metadata) {
-  const key = `${gameIdNum}|${getTodayString()}`
-  await update(metadataKey, (rows: Record<string, Metadata> = {}) => {
-    rows[key] = data
-    return rows
-  })
-}
-
 // ---- Spelling Bee Component ----
 type SpellingBeeProps = {
   game: GamesTableRow
   todayResult: { completed: boolean; score: number } | null
 }
 
-const SpellingBee = ({ game, todayResult }: SpellingBeeProps) => {
+const SpellingBee = ({ game }: SpellingBeeProps) => {
   const centerLetter = "E"
   const outerLettersInitial = ["C", "O", "D", "R", "A", "T"]
   const allLettersInitial = [centerLetter, ...outerLettersInitial]
@@ -76,7 +65,7 @@ const SpellingBee = ({ game, todayResult }: SpellingBeeProps) => {
   // Load persisted metadata on mount
   useEffect(() => {
     const loadMetadata = async () => {
-      const metadata = await getMetadata(game.id)
+      const metadata = await getGameMetadata<Metadata>(gameCodeUrl, game.id)
       if (metadata) {
         setFoundWords(metadata.foundWords)
         setMistakes(metadata.mistakes)
@@ -105,7 +94,7 @@ const SpellingBee = ({ game, todayResult }: SpellingBeeProps) => {
       completed: true,
       finishedAt: new Date().toISOString(),
     }
-    await saveMetadata(game.id, metadata)
+    await saveGameMetadata(gameCodeUrl, game.id, metadata)
     setCompleted(true)
   }
 
@@ -139,7 +128,7 @@ const SpellingBee = ({ game, todayResult }: SpellingBeeProps) => {
         await endGame(true, mistakes, newFoundWords)
       } else {
         const metadata: Metadata = { foundWords: newFoundWords, mistakes, completed: false, finishedAt: "" }
-        await saveMetadata(game.id, metadata)
+        await saveGameMetadata(gameCodeUrl, game.id, metadata)
       }
     } else {
       const newMistakes = mistakes + 1
@@ -153,7 +142,7 @@ const SpellingBee = ({ game, todayResult }: SpellingBeeProps) => {
         await endGame(false, newMistakes, foundWords)
       } else {
         const metadata: Metadata = { foundWords, mistakes: newMistakes, completed: false, finishedAt: "" }
-        await saveMetadata(game.id, metadata)
+        await saveGameMetadata(gameCodeUrl, game.id, metadata)
       }
     }
   }
@@ -174,7 +163,12 @@ const SpellingBee = ({ game, todayResult }: SpellingBeeProps) => {
         </div>
         <Button
           onClick={async () => {
-            await saveMetadata(game.id, { foundWords: [], mistakes: 0, completed: false, finishedAt: "" })
+            await saveGameMetadata(gameCodeUrl, game.id, {
+              foundWords: [],
+              mistakes: 0,
+              completed: false,
+              finishedAt: "",
+            })
             setFoundWords([])
             setMistakes(0)
             setCompleted(false)
