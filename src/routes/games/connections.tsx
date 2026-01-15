@@ -76,18 +76,12 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
   const [mistakes, setMistakes] = useState(0)
   const [completed, setCompleted] = useState(false)
 
-  // State persistence • Correct usage, but revealed a logic bug. •	Fix word reshuffling bug.
-  //
-  // Problem: allWords is recalculated and sorted randomly on every render.
-  //          This causes the game board to shuffle every time a user selects a word.
-  //
-  // Fix:     Wrap allWords in useMemo so it stays stable across renders unless the categories themselves change.
+  // Wrap in useMemo avoids word reshuffling so it stays stable across renders unless the categories change.
   const allWords = useMemo(() => categories.flatMap((cat) => cat.words).sort(() => Math.random() - 0.5), [categories])
 
   // Load persisted metadata on mount
   useEffect(() => {
     const loadMetadata = async () => {
-      // const metadata = await getMetadata(game.id)
       const metadata = await getGameMetadata<Metadata>(gameCodeUrl, game.id)
       if (metadata) {
         setSelected(metadata.selected)
@@ -129,7 +123,6 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
       const win = newSolved.length === 4
       await insertGameResult(game.id, { win, score: newMistakes })
       await updateGameStats(game.id, win)
-      // await saveMetadata(game.id, { selected: [], solved: newSolved, mistakes: newMistakes, completed: true })
       await saveGameMetadata<Metadata>(gameCodeUrl, game.id, {
         selected: [],
         solved: newSolved,
@@ -138,7 +131,6 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
       })
       setCompleted(true)
     } else {
-      // await saveMetadata(game.id, { selected: [], solved: newSolved, mistakes: newMistakes, completed: false })
       await saveGameMetadata<Metadata>(gameCodeUrl, game.id, {
         selected: [],
         solved: newSolved,
@@ -166,7 +158,6 @@ const ConnectionsPlay = ({ game }: { game: GamesTableRow }) => {
 
         <Button
           onClick={async () => {
-            // await saveMetadata(game.id, { selected: [], solved: [], mistakes: 0, completed: false })
             await saveGameMetadata<Metadata>(gameCodeUrl, game.id, {
               selected: [],
               solved: [],

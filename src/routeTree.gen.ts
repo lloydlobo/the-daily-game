@@ -14,6 +14,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as GamesIndexRouteImport } from './routes/games/index'
 import { Route as GamesWordleRouteImport } from './routes/games/wordle'
 import { Route as GamesSpellingBeeRouteImport } from './routes/games/spelling-bee'
+import { Route as GamesHangmanRouteImport } from './routes/games/hangman'
 import { Route as GamesConnectionsRouteImport } from './routes/games/connections'
 
 const StatsRoute = StatsRouteImport.update({
@@ -41,6 +42,11 @@ const GamesSpellingBeeRoute = GamesSpellingBeeRouteImport.update({
   path: '/games/spelling-bee',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesHangmanRoute = GamesHangmanRouteImport.update({
+  id: '/games/hangman',
+  path: '/games/hangman',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GamesConnectionsRoute = GamesConnectionsRouteImport.update({
   id: '/games/connections',
   path: '/games/connections',
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/stats': typeof StatsRoute
   '/games/connections': typeof GamesConnectionsRoute
+  '/games/hangman': typeof GamesHangmanRoute
   '/games/spelling-bee': typeof GamesSpellingBeeRoute
   '/games/wordle': typeof GamesWordleRoute
   '/games': typeof GamesIndexRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/stats': typeof StatsRoute
   '/games/connections': typeof GamesConnectionsRoute
+  '/games/hangman': typeof GamesHangmanRoute
   '/games/spelling-bee': typeof GamesSpellingBeeRoute
   '/games/wordle': typeof GamesWordleRoute
   '/games': typeof GamesIndexRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/stats': typeof StatsRoute
   '/games/connections': typeof GamesConnectionsRoute
+  '/games/hangman': typeof GamesHangmanRoute
   '/games/spelling-bee': typeof GamesSpellingBeeRoute
   '/games/wordle': typeof GamesWordleRoute
   '/games/': typeof GamesIndexRoute
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | '/'
     | '/stats'
     | '/games/connections'
+    | '/games/hangman'
     | '/games/spelling-bee'
     | '/games/wordle'
     | '/games'
@@ -86,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/stats'
     | '/games/connections'
+    | '/games/hangman'
     | '/games/spelling-bee'
     | '/games/wordle'
     | '/games'
@@ -94,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/stats'
     | '/games/connections'
+    | '/games/hangman'
     | '/games/spelling-bee'
     | '/games/wordle'
     | '/games/'
@@ -103,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StatsRoute: typeof StatsRoute
   GamesConnectionsRoute: typeof GamesConnectionsRoute
+  GamesHangmanRoute: typeof GamesHangmanRoute
   GamesSpellingBeeRoute: typeof GamesSpellingBeeRoute
   GamesWordleRoute: typeof GamesWordleRoute
   GamesIndexRoute: typeof GamesIndexRoute
@@ -145,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesSpellingBeeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/hangman': {
+      id: '/games/hangman'
+      path: '/games/hangman'
+      fullPath: '/games/hangman'
+      preLoaderRoute: typeof GamesHangmanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/games/connections': {
       id: '/games/connections'
       path: '/games/connections'
@@ -159,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StatsRoute: StatsRoute,
   GamesConnectionsRoute: GamesConnectionsRoute,
+  GamesHangmanRoute: GamesHangmanRoute,
   GamesSpellingBeeRoute: GamesSpellingBeeRoute,
   GamesWordleRoute: GamesWordleRoute,
   GamesIndexRoute: GamesIndexRoute,

@@ -1,18 +1,14 @@
-import React from "react"
-import { createFileRoute, Link } from "@tanstack/react-router"
-import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { GAMES_DB, type GamesTableRow } from "@/utils/db.ts" // provides: get, set, update, del, keys
-import { Sparkles, Trophy, Brain, Zap, Users, TrendingUp } from "lucide-react"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { Brain, Sparkles, TrendingUp, Trophy, Users, Zap } from "lucide-react"
+import React from "react"
 
 export const Route = createFileRoute("/")({
   component: Home,
 })
-
-// games          → lookup table
-// game_results   → per-game per-day rows (truth)
-// game_stats     → cached totals & streaks
 
 function Home() {
   return (
