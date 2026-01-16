@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 import { getDailySeed, getTodayString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 export const Route = createFileRoute("/games/hangman")({
   component: RouteComponent,
@@ -52,56 +52,125 @@ const useHangmanGame = (word: string, maxAttempts = 0) => {
         return {
           guesses: [...prev.guesses, letter],
           remaining: isCorrect ? prev.remaining : prev.remaining - 1,
-        }
+        } as HangmanState
       })
     },
     [word]
   )
 
-  const revealedLetters = useMemo(
-    () =>
-      word
-        .split("")
-        .map((char) => ({ char, revealed: char === " " || state.guesses.includes(char.toLocaleLowerCase()) })),
-    [word, state.guesses]
-  )
+  const hydrate = useCallback((persisted: HangmanState) => {
+    setState(persisted)
+  }, [])
+
+  const reset = useCallback(() => {
+    setState({ guesses: [], remaining: maxAttempts })
+  }, [maxAttempts])
+
+  const revealedLetters = useMemo(() => {
+    return word
+      .split("")
+      .map((char) => ({ char, revealed: char === " " || state.guesses.includes(char.toLowerCase()) }))
+  }, [word, state.guesses])
 
   const isWon = revealedLetters.every((x) => x.revealed)
   const isLoss = state.remaining <= 0
   const isOver = isWon || isLoss
 
-  const game = { ...state, revealedLetters, isWon, isLoss, isOver, guess }
-  return game
+  return { ...state, revealedLetters, isWon, isLoss, isOver, guess, reset, hydrate }
 }
 
 // ============================================================================
 // Hook: Daily persistence
 // ============================================================================
 
-// TODO
+function useDailyPersistence<T>(key: string, initial: T) {
+  const storageKey = `${key}-${getDailySeed(getTodayString())}`
+
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const stored = localStorage.getItem(storageKey)
+      return stored ? JSON.parse(stored) : initial
+    } catch (err) {
+      console.error(err)
+      return initial
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(value))
+    } catch (err) {
+      console.error("Failed to persist state:", err)
+    }
+  }, [storageKey, value])
+  return [value, setValue] as const
+}
 
 // ============================================================================
 // Hook: Adapter (game + persistence)
 // ============================================================================
 
-// TODO
+function useDailyGamePersistenceAdapter(word: string, maxAttempts: number, difficulty: Difficulty) {
+  const game = useHangmanGame(word, maxAttempts)
+
+  const [persisted, setPersisted] = useDailyPersistence(`hangman-${difficulty}`, {
+    guesses: [] as string[],
+    remaining: maxAttempts,
+  } as HangmanState)
+
+  // NOTE: hydration for now avoids this error: Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a dependency array, or one of the dependencies changes on every render.
+  const [hydrated, setHydrated] = useState(false)
+
+  // Hydrate once on mount
+  useEffect(() => {
+    if (!hydrated) {
+      game.hydrate(persisted)
+      setHydrated(true) // hydrate only once per mount
+    }
+  }, [hydrated, persisted, game])
+
+  // Persist state change after hydration
+  useEffect(() => {
+    if (hydrated) {
+      setPersisted({ guesses: game.guesses, remaining: game.remaining })
+    }
+  }, [hydrated, game.guesses, game.remaining, setPersisted])
+
+  // NOTE: Track previous word to detect actual changes
+  //    const prevWordRef = useRef(word)
+  //    useEffect(() => { // Only reset if word actually changed (not on initial mount)
+  //      if (prevWordRef.current !== word) { setPersisted({ guesses: [], remaining: maxAttempts }); setHydrated(false) }
+  //      prevWordRef.current = word
+  //    }, [word, maxAttempts, setPersisted])
+
+  // Reset persistence if puzzle changes
+  // NOTE: No need to manually reset since the daily key (hangman-hard-20260116) already ensures a fresh state each day.
+  useEffect(() => {
+    setPersisted({ guesses: [], remaining: maxAttempts }) // setHydrated(false) // WARNING: disabled this as it resets the state!
+  }, [word, maxAttempts, difficulty, setPersisted])
+
+  return game
+}
 
 // ============================================================================
 // Component
 // ============================================================================
 
 function RouteComponent() {
-  const difficulty: Difficulty = "easy"
-  const maxMistakes = difficultyToMaxIncorrectGuesses[difficulty]
+  const difficulty: Difficulty = "medium"
+  const maxAttempts = difficultyToMaxIncorrectGuesses[difficulty]
+
   const todaysString = getTodayString()
   const todaysSeed = getDailySeed(todaysString)
+
+  const letters = "abcdefghijklmnopqrstuvwxyz".split("") // WILL REACT COMPILER memoize this?
 
   const { word, hint } = useMemo(() => {
     const rows = data[difficulty]
     return rows[todaysSeed % rows.length]
   }, [todaysSeed, difficulty])
 
-  const game = useHangmanGame(word, maxMistakes)
+  const game = useDailyGamePersistenceAdapter(word, maxAttempts, difficulty)
 
   return (
     <div className="mt-8 space-y-10">
@@ -129,7 +198,7 @@ function RouteComponent() {
         )}
       >
         <div className="grid max-w-2xl grid-cols-7 gap-3">
-          {"abcdefghijklmnopqrstuvwxyz".split("").map((letter) => {
+          {letters.map((letter) => {
             const guessed = game.guesses.includes(letter)
             const isCorrect = word.toLowerCase().includes(letter)
 
@@ -159,7 +228,7 @@ function RouteComponent() {
       <div className="flex items-center justify-center">
         <div className="flex h-16 items-end gap-3">
           {/* Reverse the bars for a better user experience */}
-          {Array.from({ length: maxMistakes }, (_, i) => i)
+          {Array.from({ length: maxAttempts }, (_, i) => i)
             .reverse()
             .map((index) => {
               const isSpent = index >= game.remaining
