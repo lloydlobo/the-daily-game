@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils"
 import { getDailySeed, getTodayString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
-import { useEffect, useMemo, useReducer } from "react"
+import { get, set } from "idb-keyval"
+import { useEffect, useMemo, useReducer, useRef } from "react"
 
 export const Route = createFileRoute("/games/hangman")({
   component: RouteComponent,
@@ -21,6 +22,37 @@ type HangmanState = {
   readonly maxAttempts: number
 
   // readonly hint: string
+}
+
+type PersistedHangmanState = {
+  date: string // YYYY-MM-DD
+  state: HangmanState
+}
+
+export interface StorageAdapter<T> {
+  read: () => Promise<T | undefined>
+  write: (value: T) => Promise<void>
+}
+
+// ============================================================================
+// Storage Adapters
+// ============================================================================
+
+export function idbKeyvalAdapter<T>(key: string): StorageAdapter<T> {
+  return {
+    read: async () => await get<T>(key),
+    write: async (value) => await set(key, value),
+  }
+}
+
+export function localStorageAdapter<T>(key: string): StorageAdapter<T> {
+  return {
+    read: async () => {
+      const raw = localStorage.getItem(key)
+      return raw ? (JSON.parse(raw) as T) : undefined
+    },
+    write: async (value) => localStorage.setItem(key, JSON.stringify(value)),
+  }
 }
 
 // ============================================================================
@@ -74,7 +106,7 @@ function reducer(state: HangmanState, action: HangmanAction): HangmanState {
       if (state.remaining <= 0) return state
       const letter = normalize(action.letter)
       if (state.guesses.includes(letter)) return state
-      const isCorrect = normalize(state.word).includes(letter)
+      const isCorrect = state.word.includes(letter) // word already normalized
       return {
         ...state,
         guesses: [...state.guesses, letter],
@@ -121,36 +153,64 @@ const useHangmanGame = (word: string, maxAttempts = 0, initialState?: HangmanSta
 
 function useHangmanOrchestrator(
   game: ReturnType<typeof useHangmanGame>,
-  options?: { storageKey?: string /* onAction?:(action:HangmanAction)=>void // multiplayer hook */ }
+  options?: {
+    storageKey?: string /* onAction?:(action:HangmanAction)=>void // multiplayer hook */
+    storageAdapter?: StorageAdapter<PersistedHangmanState>
+  }
 ): void {
+  // On first mount:
+  // - Game initializes with empty state
+  // - Hydration effect runs (async)
+  // - Persistence effect may run first, overwriting stored state with empty state
+  // - This is a classic hydration race.
+  const hydratedRef = useRef(false)
+
   // Hydrate once on mount
   useEffect(() => {
-    try {
-      if (!options?.storageKey) return
-      const raw = localStorage.getItem(options.storageKey)
-      if (!raw) return
-      const state = JSON.parse(raw) as HangmanState
-      game.hydrate(state)
-    } catch (err) {
-      console.error("Failed to load from storage:", err)
+    if (!options?.storageKey || !options?.storageAdapter) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const stored = await options?.storageAdapter?.read()
+
+        if (!stored || cancelled) {
+          hydratedRef.current = true
+          return
+        }
+
+        if (stored.date === getTodayString()) {
+          game.hydrate(stored.state)
+        }
+
+        hydratedRef.current = true
+      } catch (err) {
+        console.error("Failed to load game state from storage during mount:", err)
+      }
+    })()
+    return () => {
+      cancelled = true
     }
   }, [options?.storageKey]) // NOTE: Only depend on options?.storageKey, which is stable across renders.
 
-  // Persist on change
+  // Persist on change after hydration
   useEffect(() => {
-    try {
-      if (!options?.storageKey) return
-      const state = {
-        guesses: game.guesses,
-        remaining: game.remaining,
-        word: game.word,
-        maxAttempts: game.maxAttempts,
-      } as HangmanState
-      const value = JSON.stringify(state)
-      localStorage.setItem(options.storageKey, value)
-    } catch (err) {
-      console.error("Failed to save to storage:", err)
-    }
+    if (!options?.storageKey || !options?.storageAdapter || !hydratedRef.current) return
+    ;(async () => {
+      try {
+        const state: PersistedHangmanState = {
+          date: getTodayString(),
+          state: {
+            guesses: game.guesses,
+            remaining: game.remaining,
+            word: game.word,
+            maxAttempts: game.maxAttempts,
+          },
+        }
+        await options?.storageAdapter?.write(state)
+      } catch (err) {
+        console.error("Failed to save to storage:", err)
+      }
+    })()
   }, [options?.storageKey, game.guesses, game.remaining])
 }
 
@@ -165,7 +225,7 @@ function RouteComponent() {
   const todaysString = getTodayString()
   const todaysSeed = getDailySeed(todaysString)
 
-  const letters = "abcdefghijklmnopqrstuvwxyz".split("") // WILL REACT COMPILER memoize this?
+  const letters = useMemo(() => "abcdefghijklmnopqrstuvwxyz".split(""), [])
 
   const { word, hint } = useMemo(() => {
     const rows = data[difficulty]
@@ -174,8 +234,10 @@ function RouteComponent() {
 
   const game = useHangmanGame(word, maxAttempts, undefined)
 
+  const storageKey = `hangman:${difficulty}`
   useHangmanOrchestrator(game, {
-    storageKey: `hangman-${difficulty}-${todaysSeed}`,
+    storageKey,
+    storageAdapter: idbKeyvalAdapter<PersistedHangmanState>(storageKey),
   })
 
   return (
