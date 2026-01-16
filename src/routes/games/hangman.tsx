@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 import { getDailySeed, getTodayString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useReducer } from "react"
 
 export const Route = createFileRoute("/games/hangman")({
   component: RouteComponent,
@@ -16,6 +16,11 @@ type Difficulty = "easy" | "medium" | "hard"
 type HangmanState = {
   guesses: string[]
   remaining: number
+
+  readonly word: string
+  readonly maxAttempts: number
+
+  // readonly hint: string
 }
 
 // ============================================================================
@@ -41,30 +46,50 @@ const difficultyToMaxIncorrectGuesses: Record<Difficulty, number> = {
 // Hook: Pure game logic
 // ============================================================================
 
-const useHangmanGame = (word: string, maxAttempts = 0) => {
-  const [state, setState] = useState<HangmanState>({ guesses: [], remaining: maxAttempts })
+const normalize = (s: string) => s.toLowerCase()
 
-  const guess = useCallback(
-    (letter: string) => {
-      setState((prev) => {
-        if (prev.guesses.includes(letter)) return prev
-        const isCorrect = word.toLowerCase().includes(letter.toLowerCase())
-        return {
-          guesses: [...prev.guesses, letter],
-          remaining: isCorrect ? prev.remaining : prev.remaining - 1,
-        } as HangmanState
-      })
-    },
-    [word]
-  )
+// State transitions (guess, reset, hydrate) are rule-based and clearer with a reducer.
+// Make actions describe events, not data
+type HangmanAction =
+  | { type: "guess"; letter: string }
+  | { type: "reset"; word: string; maxAttempts: number }
+  | { type: "hydrate"; state: HangmanState }
 
-  const hydrate = useCallback((persisted: HangmanState) => {
-    setState(persisted)
-  }, [])
+function createIntialState(word: string, maxAttempts: number): HangmanState {
+  return {
+    word: normalize(word),
+    maxAttempts,
+    guesses: [],
+    remaining: maxAttempts,
+  }
+}
 
-  const reset = useCallback(() => {
-    setState({ guesses: [], remaining: maxAttempts })
-  }, [maxAttempts])
+function reducer(state: HangmanState, action: HangmanAction): HangmanState {
+  switch (action.type) {
+    case "hydrate":
+      return action.state
+    case "reset":
+      return { ...createIntialState(action.word, action.maxAttempts) }
+    case "guess":
+      if (state.remaining <= 0) return state
+      const letter = normalize(action.letter)
+      if (state.guesses.includes(letter)) return state
+      const isCorrect = normalize(state.word).includes(letter)
+      return {
+        ...state,
+        guesses: [...state.guesses, letter],
+        remaining: isCorrect ? state.remaining : Math.max(0, state.remaining - 1),
+      }
+    default:
+      const _exhaustiveCheck: never = action
+      return state
+  }
+}
+
+const useHangmanGame = (word: string, maxAttempts = 0, initialState?: HangmanState) => {
+  const [state, dispatch] = useReducer(reducer, initialState ?? createIntialState(word, maxAttempts))
+
+  // ========== Derived State ==========
 
   const revealedLetters = useMemo(() => {
     return word
@@ -76,80 +101,57 @@ const useHangmanGame = (word: string, maxAttempts = 0) => {
   const isLoss = state.remaining <= 0
   const isOver = isWon || isLoss
 
-  return { ...state, revealedLetters, isWon, isLoss, isOver, guess, reset, hydrate }
+  // ========== Public API ==========
+
+  return {
+    ...state,
+    revealedLetters,
+    isWon,
+    isLoss,
+    isOver,
+    guess: (letter: string) => dispatch({ type: "guess", letter }),
+    reset: () => dispatch({ type: "reset", word, maxAttempts }),
+    hydrate: (state: HangmanState) => dispatch({ type: "hydrate", state }), // Restore the authoritative state snapshot
+  }
 }
 
 // ============================================================================
-// Hook: Daily persistence
+// Effects orchestrator
 // ============================================================================
 
-function useDailyPersistence<T>(key: string, initial: T) {
-  const storageKey = `${key}-${getDailySeed(getTodayString())}`
-
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const stored = localStorage.getItem(storageKey)
-      return stored ? JSON.parse(stored) : initial
-    } catch (err) {
-      console.error(err)
-      return initial
-    }
-  })
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(value))
-    } catch (err) {
-      console.error("Failed to persist state:", err)
-    }
-  }, [storageKey, value])
-  return [value, setValue] as const
-}
-
-// ============================================================================
-// Hook: Adapter (game + persistence)
-// ============================================================================
-
-function useDailyGamePersistenceAdapter(word: string, maxAttempts: number, difficulty: Difficulty) {
-  const game = useHangmanGame(word, maxAttempts)
-
-  const [persisted, setPersisted] = useDailyPersistence(`hangman-${difficulty}`, {
-    guesses: [] as string[],
-    remaining: maxAttempts,
-  } as HangmanState)
-
-  // NOTE: hydration for now avoids this error: Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a dependency array, or one of the dependencies changes on every render.
-  const [hydrated, setHydrated] = useState(false)
-
+function useHangmanOrchestrator(
+  game: ReturnType<typeof useHangmanGame>,
+  options?: { storageKey?: string /* onAction?:(action:HangmanAction)=>void // multiplayer hook */ }
+): void {
   // Hydrate once on mount
   useEffect(() => {
-    if (!hydrated) {
-      game.hydrate(persisted)
-      setHydrated(true) // hydrate only once per mount
+    try {
+      if (!options?.storageKey) return
+      const raw = localStorage.getItem(options.storageKey)
+      if (!raw) return
+      const state = JSON.parse(raw) as HangmanState
+      game.hydrate(state)
+    } catch (err) {
+      console.error("Failed to load from storage:", err)
     }
-  }, [hydrated, persisted, game])
+  }, [options?.storageKey]) // NOTE: Only depend on options?.storageKey, which is stable across renders.
 
-  // Persist state change after hydration
+  // Persist on change
   useEffect(() => {
-    if (hydrated) {
-      setPersisted({ guesses: game.guesses, remaining: game.remaining })
+    try {
+      if (!options?.storageKey) return
+      const state = {
+        guesses: game.guesses,
+        remaining: game.remaining,
+        word: game.word,
+        maxAttempts: game.maxAttempts,
+      } as HangmanState
+      const value = JSON.stringify(state)
+      localStorage.setItem(options.storageKey, value)
+    } catch (err) {
+      console.error("Failed to save to storage:", err)
     }
-  }, [hydrated, game.guesses, game.remaining, setPersisted])
-
-  // NOTE: Track previous word to detect actual changes
-  //    const prevWordRef = useRef(word)
-  //    useEffect(() => { // Only reset if word actually changed (not on initial mount)
-  //      if (prevWordRef.current !== word) { setPersisted({ guesses: [], remaining: maxAttempts }); setHydrated(false) }
-  //      prevWordRef.current = word
-  //    }, [word, maxAttempts, setPersisted])
-
-  // Reset persistence if puzzle changes
-  // NOTE: No need to manually reset since the daily key (hangman-hard-20260116) already ensures a fresh state each day.
-  useEffect(() => {
-    setPersisted({ guesses: [], remaining: maxAttempts }) // setHydrated(false) // WARNING: disabled this as it resets the state!
-  }, [word, maxAttempts, difficulty, setPersisted])
-
-  return game
+  }, [options?.storageKey, game.guesses, game.remaining])
 }
 
 // ============================================================================
@@ -170,7 +172,11 @@ function RouteComponent() {
     return rows[todaysSeed % rows.length]
   }, [todaysSeed, difficulty])
 
-  const game = useDailyGamePersistenceAdapter(word, maxAttempts, difficulty)
+  const game = useHangmanGame(word, maxAttempts, undefined)
+
+  useHangmanOrchestrator(game, {
+    storageKey: `hangman-${difficulty}-${todaysSeed}`,
+  })
 
   return (
     <div className="mt-8 space-y-10">
