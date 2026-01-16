@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 import { getDailySeed, getTodayString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
-import { get, set } from "idb-keyval"
+import { get, update } from "idb-keyval"
 import { useEffect, useMemo, useReducer, useRef } from "react"
 
 export const Route = createFileRoute("/games/hangman")({
@@ -24,34 +24,77 @@ type HangmanState = {
   // readonly hint: string
 }
 
+// (ephemeral, overwritten)
 type PersistedHangmanState = {
   date: string // YYYY-MM-DD
   state: HangmanState
 }
 
-export interface StorageAdapter<T> {
-  read: () => Promise<T | undefined>
-  write: (value: T) => Promise<void>
+// Stats are written exactly once per day, when the game ends.
+// Not: On every guess, On hydrate, On render
+// Only when: game.isOver === true; And only if: stats.lastPlayedDate !== today
+// This prevents double-counting on refresh.
+type Stats = {
+  gamesPlayed: number
+  gamesWon: number
+  currentStreak: number
+  maxStreak: number
+  lastPlayedDate?: string
 }
 
 // ============================================================================
-// Storage Adapters
+// Utilities
 // ============================================================================
 
-export function idbKeyvalAdapter<T>(key: string): StorageAdapter<T> {
-  return {
-    read: async () => await get<T>(key),
-    write: async (value) => await set(key, value),
+async function readPersisted<T>(key: string): Promise<T | null> {
+  const tableKey = "game:persistence"
+  const rows: Record<string, T> = (await get(tableKey)) || {}
+  return rows[key] ?? null
+}
+
+async function writePersisted<T>(key: string, state: T): Promise<void> {
+  const tableKey = "game:persistence"
+  await update(tableKey, (rows: Record<string, T> = {}) => {
+    rows[key] = state
+    return rows
+  })
+}
+
+async function readStats<T>(key: string): Promise<T | null> {
+  const tableKey = "game:stats"
+  const rows: Record<string, T> = (await get(tableKey)) || {}
+  return rows[key] ?? null
+}
+
+async function writeStats<T>(key: string, state: T): Promise<void> {
+  const tableKey = "game:stats"
+  await update(tableKey, (rows: Record<string, T> = {}) => {
+    rows[key] = state
+    return rows
+  })
+}
+
+function updateStats(prev: Stats | null, result: { won: boolean; date: string }): Stats {
+  const base: Stats = prev ?? { gamesPlayed: 0, gamesWon: 0, currentStreak: 0, maxStreak: 0 }
+
+  // Consecutive dates
+  const isYesterday = (prev: string, today: string) => {
+    const a = new Date(prev)
+    const b = new Date(today)
+    a.setDate(a.getDate() + 1)
+    return a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10)
   }
-}
 
-export function localStorageAdapter<T>(key: string): StorageAdapter<T> {
+  // Consecutive wins
+  const consecutive = base.lastPlayedDate && isYesterday(base.lastPlayedDate, result.date)
+  const currentStreak = result.won ? (consecutive ? base.currentStreak + 1 : 1) : 0
+
   return {
-    read: async () => {
-      const raw = localStorage.getItem(key)
-      return raw ? (JSON.parse(raw) as T) : undefined
-    },
-    write: async (value) => localStorage.setItem(key, JSON.stringify(value)),
+    gamesPlayed: (base.gamesPlayed ?? 0) + 1,
+    gamesWon: (base.gamesWon ?? 0) + (result.won ? 1 : 0),
+    currentStreak,
+    maxStreak: Math.max(base.maxStreak ?? 0, currentStreak),
+    lastPlayedDate: result.date,
   }
 }
 
@@ -113,8 +156,7 @@ function reducer(state: HangmanState, action: HangmanAction): HangmanState {
         remaining: isCorrect ? state.remaining : Math.max(0, state.remaining - 1),
       }
     default:
-      const _exhaustiveCheck: never = action
-      return state
+      throw new Error(`Unhandled action case: ${action}`)
   }
 }
 
@@ -151,28 +193,20 @@ const useHangmanGame = (word: string, maxAttempts = 0, initialState?: HangmanSta
 // Effects orchestrator
 // ============================================================================
 
-function useHangmanOrchestrator(
-  game: ReturnType<typeof useHangmanGame>,
-  options?: {
-    storageKey?: string /* onAction?:(action:HangmanAction)=>void // multiplayer hook */
-    storageAdapter?: StorageAdapter<PersistedHangmanState>
-  }
-): void {
-  // On first mount:
-  // - Game initializes with empty state
-  // - Hydration effect runs (async)
-  // - Persistence effect may run first, overwriting stored state with empty state
-  // - This is a classic hydration race.
+function useHangmanPersistence(game: ReturnType<typeof useHangmanGame>, persistenceKey: string): void {
   const hydratedRef = useRef(false)
+  // On first mount:
+  // - Game initializes with empty state,
+  // - Hydration effect runs (async), Persistence effect may run first, overwriting stored state with empty state
+  // - This is a classic hydration race.
 
   // Hydrate once on mount
   useEffect(() => {
-    if (!options?.storageKey || !options?.storageAdapter) return
     let cancelled = false
     ;(async () => {
+      if (!persistenceKey) return
       try {
-        const stored = await options?.storageAdapter?.read()
-
+        const stored = await readPersisted<PersistedHangmanState | undefined>(persistenceKey)
         if (!stored || cancelled) {
           hydratedRef.current = true
           return
@@ -181,7 +215,6 @@ function useHangmanOrchestrator(
         if (stored.date === getTodayString()) {
           game.hydrate(stored.state)
         }
-
         hydratedRef.current = true
       } catch (err) {
         console.error("Failed to load game state from storage during mount:", err)
@@ -190,28 +223,46 @@ function useHangmanOrchestrator(
     return () => {
       cancelled = true
     }
-  }, [options?.storageKey]) // NOTE: Only depend on options?.storageKey, which is stable across renders.
+  }, [persistenceKey]) // NOTE: Only depend on options?.storageKey, which is stable across renders.
 
   // Persist on change after hydration
   useEffect(() => {
-    if (!options?.storageKey || !options?.storageAdapter || !hydratedRef.current) return
     ;(async () => {
+      if (!persistenceKey || !hydratedRef.current) return
+      const state: PersistedHangmanState = {
+        date: getTodayString(),
+        state: {
+          guesses: game.guesses,
+          remaining: game.remaining,
+          word: game.word,
+          maxAttempts: game.maxAttempts,
+        },
+      }
       try {
-        const state: PersistedHangmanState = {
-          date: getTodayString(),
-          state: {
-            guesses: game.guesses,
-            remaining: game.remaining,
-            word: game.word,
-            maxAttempts: game.maxAttempts,
-          },
-        }
-        await options?.storageAdapter?.write(state)
+        await writePersisted<PersistedHangmanState>(persistenceKey, state)
       } catch (err) {
         console.error("Failed to save to storage:", err)
       }
     })()
-  }, [options?.storageKey, game.guesses, game.remaining])
+  }, [persistenceKey, game.guesses, game.remaining])
+}
+
+function useStats(game: { isOver: boolean; isWon: boolean }, statsKey: string) {
+  const recordedRef = useRef(false)
+
+  useEffect(() => {
+    if (!game.isOver || recordedRef.current) return
+
+    recordedRef.current = true
+    ;(async () => {
+      const today = getTodayString()
+      const prev = await readStats<Stats | null>(statsKey)
+      if (prev?.lastPlayedDate === today) return
+
+      const next = updateStats(prev, { won: game.isWon, date: today })
+      await writeStats<Stats>(statsKey, next)
+    })()
+  }, [game.isOver])
 }
 
 // ============================================================================
@@ -219,13 +270,12 @@ function useHangmanOrchestrator(
 // ============================================================================
 
 function RouteComponent() {
-  const difficulty: Difficulty = "medium"
+  const idbKey = `hangman`
+  const difficulty: Difficulty = "easy"
   const maxAttempts = difficultyToMaxIncorrectGuesses[difficulty]
 
   const todaysString = getTodayString()
   const todaysSeed = getDailySeed(todaysString)
-
-  const letters = useMemo(() => "abcdefghijklmnopqrstuvwxyz".split(""), [])
 
   const { word, hint } = useMemo(() => {
     const rows = data[difficulty]
@@ -234,12 +284,10 @@ function RouteComponent() {
 
   const game = useHangmanGame(word, maxAttempts, undefined)
 
-  const storageKey = `hangman:${difficulty}`
-  useHangmanOrchestrator(game, {
-    storageKey,
-    storageAdapter: idbKeyvalAdapter<PersistedHangmanState>(storageKey),
-  })
+  useHangmanPersistence(game, idbKey)
+  useStats(game, idbKey)
 
+  const letters = useMemo(() => "abcdefghijklmnopqrstuvwxyz".split(""), [])
   return (
     <div className="mt-8 space-y-10">
       {/* Gameplay: Target */}
