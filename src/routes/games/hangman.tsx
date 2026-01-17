@@ -84,10 +84,6 @@ function createIntialState(word: string, maxAttempts: number): HangmanState {
 
 function reducer(state: HangmanState, action: HangmanAction): HangmanState {
   switch (action.type) {
-    case "hydrate":
-      return action.state
-    case "reset":
-      return { ...createIntialState(action.word, action.maxAttempts) }
     case "guess":
       if (state.remaining <= 0) return state
       const letter = normalize(action.letter)
@@ -98,8 +94,10 @@ function reducer(state: HangmanState, action: HangmanAction): HangmanState {
         guesses: [...state.guesses, letter],
         remaining: isCorrect ? state.remaining : Math.max(0, state.remaining - 1),
       }
-    default:
-      throw new Error(`Unhandled action case: ${action}`)
+    case "hydrate":
+      return action.state
+    case "reset":
+      return { ...createIntialState(action.word, action.maxAttempts) }
   }
 }
 

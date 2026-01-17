@@ -89,6 +89,28 @@ function RouteComponent() {
 
         {/* Games Grid */}
         <GameCardList />
+
+        {/* Custom Games */}
+        <div className="grid">
+          <GameCard
+            game={{
+              id: 4,
+              code: "hangman",
+              name: "Hangman",
+              description: "Guess the word before you run out of lives",
+            }}
+            isCompleted={false}
+          />
+          <GameCard
+            game={{
+              id: 5,
+              code: "scramble",
+              name: "Scramble",
+              description: "Scramble the letters to form word",
+            }}
+            isCompleted={false}
+          />
+        </div>
       </div>
     </div>
   )
@@ -138,6 +160,10 @@ const GameCard: React.FC<GameCardProps> = ({ game, isCompleted = false }) => {
         return "/games/connections"
       case "spelling-bee":
         return "/games/spelling-bee"
+      case "hangman":
+        return "/games/hangman"
+      case "scramble":
+        return "/games/scramble"
       default:
         return "/games"
     }

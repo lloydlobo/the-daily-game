@@ -1,0 +1,259 @@
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { useGamePersistence } from "@/hooks/useGamePersistence"
+import { useGameStats } from "@/hooks/useGameStats"
+import { cn } from "@/lib/utils"
+import { getDailySeed, getTodayString } from "@/utils/date"
+import { createFileRoute } from "@tanstack/react-router"
+import { useReducer, useState } from "react"
+
+export const Route = createFileRoute("/games/scramble")({
+  component: RouteComponent,
+})
+
+// ============================================================================
+// CONFIGURATION
+// ============================================================================
+
+const idbKey = "scramble"
+
+type Puzzle = {
+  word: string
+  hint: string
+}
+
+const puzzles: Puzzle[] = [
+  { word: "planet", hint: "Orbits a star" },
+  { word: "galaxy", hint: "Large group of stars" },
+  { word: "comet", hint: "Shooting star" },
+  { word: "asteroid", hint: "Space rock" },
+  { word: "blackhole", hint: "Gravitational pull" },
+  { word: "nebula", hint: "Gas and dust" },
+  { word: "quasar", hint: "Bright star" },
+  { word: "supernova", hint: "Explosion" },
+  { word: "guitar", hint: "Musical instrument" },
+  { word: "python", hint: "Programming language" },
+  { word: "castle", hint: "Medieval fortress" },
+  { word: "forest", hint: "Many trees" },
+  { word: "rocket", hint: "Goes to space" },
+  { word: "puzzle", hint: "Brain teaser" },
+  { word: "orange", hint: "Citrus fruit" },
+  { word: "window", hint: "See through glass" },
+  { word: "pencil", hint: "Writing tool" },
+]
+
+const maxAttempts = 4
+
+// ============================================================================
+// LOGIC (Reducer)
+// ============================================================================
+
+type GameState = {
+  guessedWord: string
+  remaining: number
+
+  // readonly word:string // The target word
+}
+
+function createInitialGameState(maxAttempts: number): GameState {
+  return {
+    guessedWord: "",
+    remaining: maxAttempts,
+  }
+}
+
+type GameAction =
+  | { type: "guess"; word: string; correctWord: string }
+  | { type: "reset"; maxAttempts: number }
+  | { type: "hydrate"; state: GameState }
+
+const reducerFn = (state: GameState, action: GameAction): GameState => {
+  switch (action.type) {
+    case "guess":
+      if (state.remaining <= 0) return state
+      const isCorrect = action.word.toLowerCase() === action.correctWord.toLowerCase()
+      return {
+        ...state,
+        guessedWord: action.word,
+        remaining: isCorrect ? state.remaining : Math.max(0, state.remaining - 1),
+      }
+    case "hydrate":
+      return action.state
+    case "reset":
+      return { ...createInitialGameState(action.maxAttempts) }
+  }
+}
+
+// ============================================================================
+// HOOK
+// ============================================================================
+
+function useScrambleGame(todayWord: string, maxAttempts: number, initialState?: GameState) {
+  const [state, dispatch] = useReducer(reducerFn, initialState ?? createInitialGameState(maxAttempts))
+
+  const isWon = state.guessedWord === todayWord
+  const isLost = state.remaining <= 0
+  const isOver = isWon || isLost
+
+  const guess = (word: string) => dispatch({ type: "guess", word, correctWord: todayWord })
+  const hydrate = (state: GameState) => dispatch({ type: "hydrate", state })
+  const reset = () => dispatch({ type: "reset", maxAttempts })
+
+  return { state, isOver, isWon, isLost, guess, hydrate, reset }
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+
+const seedSortWord = (word: string, seed: number): string => {
+  const chars = word.split("")
+  const random = mulberry32(seed)
+
+  // Fisher-Yates shuffle
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[chars[i], chars[j]] = [chars[j], chars[i]]
+  }
+  return chars.join("")
+}
+
+const mulberry32 = (seed: number) => {
+  return () => {
+    seed = (seed + 0x6d2b79f5) * 0x6d2b79f5
+    return (seed >> 0) / 0x100000000
+  }
+}
+
+// ============================================================================
+// COMPONENT
+// ============================================================================
+
+function RouteComponent() {
+  // DAILY SEED
+  const todayString = getTodayString()
+  const todaySeed = getDailySeed(todayString)
+  const todayPuzzle = puzzles[todaySeed % puzzles.length]
+
+  // GAME LOGIC
+  const todayHint = todayPuzzle.hint
+  const todayWord = todayPuzzle.word
+  const scrambledWord = seedSortWord(todayWord, todaySeed)
+
+  const game = useScrambleGame(todayWord, maxAttempts)
+
+  // EFFECTS
+  useGamePersistence(game.state, game.hydrate, idbKey)
+  useGameStats(game, idbKey)
+
+  // UI
+  const [inputWord, setInputWord] = useState<string>("")
+
+  const handleSubmit = () => {
+    if (inputWord.trim().length === 0) return
+    game.guess(inputWord)
+    setInputWord("")
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setInputWord(e.target.value.toLowerCase())
+  }
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSubmit()
+    }
+  }
+
+  return (
+    <div className="~h-screen flex items-center justify-center">
+      <div className="mt-8 space-y-8">
+        <div>
+          <p className="text-center text-xl uppercase">{todayHint}</p>
+        </div>
+
+        <div>
+          <div className="flex justify-center gap-2">
+            {scrambledWord.split("").map((char, i) => (
+              <div
+                key={`${i}-${char}`}
+                className="flex size-12 items-center justify-center border text-center text-2xl font-bold uppercase"
+              >
+                {char}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="space-y-4">
+            <Label htmlFor="input-word" className="sr-only">
+              Guess
+            </Label>
+            <Input
+              type="text"
+              value={inputWord}
+              id="input-word"
+              placeholder="TYPE YOUR GUESS..."
+              onChange={handleInputChange}
+              onKeyDown={handleInputKeyDown}
+              autoFocus
+              maxLength={todayWord.length}
+              disabled={game.isOver}
+            />
+            <Button
+              onClick={handleSubmit}
+              disabled={inputWord.trim().length === 0 || inputWord.length !== todayWord.length}
+              className="w-full"
+              variant={"outline"}
+            >
+              SUBMIT
+            </Button>
+          </div>
+        </div>
+
+        <div>
+          {/* LifeBar */}
+          <div className="flex items-center justify-center">
+            <div className="flex h-16 items-end gap-3">
+              {/* Reverse the bars for a better user experience */}
+              {Array.from({ length: maxAttempts }, (_, i) => i)
+                .reverse()
+                .map((index) => {
+                  const isSpent = index >= game.state.remaining
+                  return (
+                    <div
+                      key={index}
+                      className={cn(
+                        "w-4 rounded-full transition-all duration-300",
+                        isSpent ? "bg-muted h-8" : "bg-primary shadow-primary/25 h-12 shadow-lg"
+                      )}
+                    />
+                  )
+                })}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          {/* Game Over Message */}
+          {game.isOver && (
+            <div className="bg-card/50 animate-in fade-in slide-in-from-bottom-4 space-y-4 rounded-lg p-8 text-center duration-500">
+              <p className="text-3xl font-bold tracking-wider uppercase">
+                {game.isWon ? "🎉 Correct!" : "💀 Out of Guesses"}
+              </p>
+              <div className="space-y-2">
+                <p className="text-muted-foreground">The word was:</p>
+                <p className="text-3xl font-bold">{todayWord}</p>
+              </div>
+              <Button onClick={game.reset} variant={"outline"}>
+                Play Again
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
