@@ -1,5 +1,5 @@
 import { get, set, update } from "idb-keyval"
-import { getTodayString } from "@/utils/date.ts"
+import { getTodayISOString } from "@/utils/date.ts"
 
 export type GamesTableRow = {
   id: number
@@ -60,7 +60,7 @@ export async function getGameStats(): Promise<GameStatsTable | undefined> {
 }
 
 export function getTodayGameResultKey(gameId: number) {
-  return `${gameId}|${getTodayString()}`
+  return `${gameId}|${getTodayISOString()}`
 }
 
 export async function getGameMetadata<T>(gameCode: string, gameId: number): Promise<T | null> {
@@ -80,11 +80,11 @@ export async function saveGameMetadata<T>(gameCode: string, gameId: number, data
 }
 
 export const GAMES_DB: GamesTable = {
-  1: { id: 1, code: "wordle", name: "Wordle", description: "Guess the hidden 5-letter word in 6 tries" },
-  2: { id: 2, code: "connections", name: "Connections", description: "Group words that share a common thread." },
+  1: { id: 1, code: "wordle-old", name: "Wordle", description: "Guess the hidden 5-letter word in 6 tries" },
+  2: { id: 2, code: "connections-old", name: "Connections", description: "Group words that share a common thread." },
   3: {
     id: 3,
-    code: "spelling-bee",
+    code: "spelling-bee-old",
     name: "Spelling Bee",
     description: "How many words can you make with 7 letters?",
   },
@@ -108,12 +108,11 @@ export async function initDB(): Promise<void> {
   if (!(await getGameStats())) {
     await set(idbGameStatsKey, {})
   }
-  console.info("Initialized DB")
 }
 
 export async function insertGameResult(gameId: number, { win, score }: { win: boolean; score: number }): Promise<void> {
   const rowKey = getTodayGameResultKey(gameId)
-  const date = getTodayString()
+  const date = getTodayISOString()
 
   await update(idbGameResultsKey, (rows: GameResultsTable = {}) => {
     if (rows[rowKey]) return rows

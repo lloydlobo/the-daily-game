@@ -1,4 +1,4 @@
-export function getTodayString(): string {
+export function getTodayISOString(): string {
   return new Date().toISOString().split("T")[0]
 }
 

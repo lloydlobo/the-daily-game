@@ -1,9 +1,9 @@
-import { getTodayString } from "@/utils/date.ts"
+import { getTodayISOString } from "@/utils/date.ts"
 import { Link } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeftIcon } from "lucide-react"
 
-export const GameTitleBar = ({ title = "N/A", date = getTodayString() }) => {
+export const GameTitleBar = ({ title = "N/A", date = getTodayISOString() }) => {
   return (
     <section className={"px-8 pt-14 pb-10"}>
       <div className={"flex flex-wrap items-center justify-between gap-4"}>

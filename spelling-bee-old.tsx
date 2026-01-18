@@ -12,7 +12,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
-export const gameCodeUrl = "spelling-bee"
+export const gameCodeUrl = "spelling-bee-old"
 
 export const Route = createFileRoute(`/games/${gameCodeUrl}`)({
   loader: async () => getGameLoaderData(gameCodeUrl),

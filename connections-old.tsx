@@ -14,7 +14,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useMemo, useState } from "react"
 
 // Game ID for this route
-export const gameCodeUrl = "connections" // game code
+export const gameCodeUrl = "connections-old" // game code
 
 // Categories for the puzzle
 type Category = {

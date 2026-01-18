@@ -1,10 +1,10 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useGamePersistence } from "@/hooks/useGamePersistence"
-import { useGameStats } from "@/hooks/useGameStats"
+import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
+import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
-import { getDailySeed, getTodayString } from "@/utils/date"
+import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import { useReducer, useState } from "react"
 
@@ -132,7 +132,7 @@ const mulberry32 = (seed: number) => {
 
 function RouteComponent() {
   // DAILY SEED
-  const todayString = getTodayString()
+  const todayString = getTodayISOString()
   const todaySeed = getDailySeed(todayString)
   const todayPuzzle = puzzles[todaySeed % puzzles.length]
 

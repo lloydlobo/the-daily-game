@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button"
-import { useGamePersistence } from "@/hooks/useGamePersistence"
-import { useGameStats } from "@/hooks/useGameStats"
+import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
+import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
-import { getDailySeed, getTodayString } from "@/utils/date"
+import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useMemo, useReducer } from "react"
 
@@ -151,7 +151,7 @@ function useKeyboardSupport(game: ReturnType<typeof useHangmanGame>) {
 // ============================================================================
 
 function RouteComponent() {
-  const todaysSeed = getDailySeed(getTodayString())
+  const todaysSeed = getDailySeed(getTodayISOString())
   const { word, hint } = useMemo(() => {
     const rows = data[difficulty]
     return rows[todaysSeed % rows.length]
@@ -239,7 +239,7 @@ function RouteComponent() {
       {/* Game Over Message */}
       {game.isOver && (
         <div className="animate-in fade-in slide-in-from-bottom-4 space-y-4 text-center duration-500">
-          <p className="text-5xl font-bold tracking-wider uppercase"> {game.isWon ? "🎉 Victory!" : "💀 Game Over"}</p>
+          <p className="text-3xl font-bold tracking-wider uppercase"> {game.isWon ? "🎉 Victory!" : "💀 Game Over"}</p>
           {game.isLost && (
             <p className="text-muted-foreground text-2xl">
               The word was: <span className="text-primary font-semibold uppercase">{word}</span>
