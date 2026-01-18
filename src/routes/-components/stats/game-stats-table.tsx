@@ -27,7 +27,7 @@ export function GameStatsTable({ data, overall }: GameStatsTableProps) {
       </div>
 
       <Table>
-        <TableCaption>A list of your game accomplishments.</TableCaption>
+        <TableCaption>All of your game accomplishments.</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead className="w-[100px]">Game</TableHead>

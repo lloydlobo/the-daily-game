@@ -3,12 +3,9 @@ import { createRootRoute, Link, Outlet } from "@tanstack/react-router"
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Navigation } from "@/components/navigation.tsx"
-import { initDB } from "@/utils/db.ts"
 
 export const Route = createRootRoute({
-  beforeLoad: async () => {
-    await initDB()
-  },
+  beforeLoad: async () => {},
   component: RootComponent,
   notFoundComponent: () => {
     return (

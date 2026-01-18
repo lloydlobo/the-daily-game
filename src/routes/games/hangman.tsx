@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useMemo, useReducer } from "react"
+import { GameTitleBar } from "./-components/game-title-bar"
+import { Separator } from "@/components/ui/separator"
 
 export const Route = createFileRoute("/games/hangman")({
   component: RouteComponent,
@@ -151,105 +153,116 @@ function useKeyboardSupport(game: ReturnType<typeof useHangmanGame>) {
 // ============================================================================
 
 function RouteComponent() {
-  const todaysSeed = getDailySeed(getTodayISOString())
+  // DAILY SEED
+  const todayString = getTodayISOString()
+  const todaysSeed = getDailySeed(todayString)
+
+  // GAME LOGIC
   const { word, hint } = useMemo(() => {
     const rows = data[difficulty]
     return rows[todaysSeed % rows.length]
   }, [difficulty, todaysSeed])
   const maxAttempts = difficultyToMaxIncorrectGuesses[difficulty]
-
   const game = useHangmanGame(word, maxAttempts, undefined)
-  useKeyboardSupport(game)
 
+  // GAME HOOKS/EFFECTS
+  useKeyboardSupport(game)
   useGamePersistence(game.state, game.hydrate, idbKey)
   useGameStats(game, idbKey)
 
   return (
-    <div className="mt-8 space-y-10">
-      <p className="text-center text-4xl uppercase">{hint}</p>
+    <>
+      <GameTitleBar title={"Hangman"} date={todayString} />
+      <Separator />
+      <div className="mt-8 space-y-10">
+        <p className="text-center text-4xl uppercase">{hint}</p>
 
-      {/* LetterBoxes */}
-      <div className="flex items-center justify-center gap-6">
-        {game.revealedLetters.map((item, i) => (
-          <div key={i} className={cn("size-10", item.revealed ? "" : "border-primary border-b-5")}>
-            {item.revealed ? (
-              <span className="size-8 text-center font-mono text-4xl uppercase">{item.char}</span>
-            ) : (
-              <span></span>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Keyboard */}
-      <div
-        className={cn(
-          "mx-auto w-fit transition-opacity duration-300 select-none",
-          game.isOver && "cursor-default opacity-25"
-        )}
-      >
-        <div className="grid max-w-2xl grid-cols-7 gap-3">
-          {letters.map((letter) => {
-            const guessed = game.state.guesses.includes(letter)
-            const isCorrect = word.toLowerCase().includes(letter)
-
-            return (
-              <button
-                key={letter}
-                onClick={() => game.guess(letter)}
-                disabled={guessed || game.isOver}
-                className={cn(
-                  "size-16 rounded-lg border-2 text-center font-mono text-4xl uppercase transition-all active:scale-95 disabled:cursor-not-allowed disabled:active:scale-100",
-                  guessed
-                    ? isCorrect
-                      ? "border-green-600 bg-green-900/50 text-green-300"
-                      : "border-red-600 bg-red-900/50 text-red-300"
-                    : "border-slate-600 hover:border-slate-500 hover:bg-slate-600",
-                  guessed && "opacity-75"
-                )}
-              >
-                {letter}
-              </button>
-            )
-          })}
+        {/* LetterBoxes */}
+        <div className="flex items-center justify-center gap-6">
+          {game.revealedLetters.map((item, i) => (
+            <div key={i} className={cn("size-10", item.revealed ? "" : "border-primary border-b-5")}>
+              {item.revealed ? (
+                <span className="size-8 text-center font-mono text-4xl uppercase">{item.char}</span>
+              ) : (
+                <span></span>
+              )}
+            </div>
+          ))}
         </div>
-      </div>
 
-      {/* LifeBar */}
-      <div className="flex items-center justify-center">
-        <div className="flex h-16 items-end gap-3">
-          {/* Reverse the bars for a better user experience */}
-          {Array.from({ length: maxAttempts }, (_, i) => i)
-            .reverse()
-            .map((index) => {
-              const isSpent = index >= game.state.remaining
+        {/* Keyboard */}
+        <div
+          className={cn(
+            "mx-auto w-fit transition-opacity duration-300 select-none",
+            game.isOver && "cursor-default opacity-25"
+          )}
+        >
+          <div className="grid max-w-2xl grid-cols-7 gap-3">
+            {letters.map((letter) => {
+              const guessed = game.state.guesses.includes(letter)
+              const isCorrect = word.toLowerCase().includes(letter)
+
               return (
-                <div
-                  key={index}
+                <button
+                  key={letter}
+                  onClick={() => game.guess(letter)}
+                  disabled={guessed || game.isOver}
                   className={cn(
-                    "w-4 rounded-full transition-all duration-300",
-                    isSpent ? "bg-muted h-8" : "bg-primary shadow-primary/25 h-12 shadow-lg"
+                    "size-16 rounded-lg border-2 text-center font-mono text-4xl uppercase transition-all active:scale-95 disabled:cursor-not-allowed disabled:active:scale-100",
+                    guessed
+                      ? isCorrect
+                        ? "border-green-600 bg-green-900/50 text-green-300"
+                        : "border-red-600 bg-red-900/50 text-red-300"
+                      : "border-slate-600 hover:border-slate-500 hover:bg-slate-600",
+                    guessed && "opacity-75"
                   )}
-                />
+                >
+                  {letter}
+                </button>
               )
             })}
+          </div>
         </div>
-      </div>
 
-      {/* Game Over Message */}
-      {game.isOver && (
-        <div className="animate-in fade-in slide-in-from-bottom-4 space-y-4 text-center duration-500">
-          <p className="text-3xl font-bold tracking-wider uppercase"> {game.isWon ? "🎉 Victory!" : "💀 Game Over"}</p>
-          {game.isLost && (
-            <p className="text-muted-foreground text-2xl">
-              The word was: <span className="text-primary font-semibold uppercase">{word}</span>
-            </p>
-          )}
-          <Button onClick={game.reset} variant={"outline"}>
-            Play Again
-          </Button>
+        {/* LifeBar */}
+        <div className="flex items-center justify-center">
+          <div className="flex h-16 items-end gap-3">
+            {/* Reverse the bars for a better user experience */}
+            {Array.from({ length: maxAttempts }, (_, i) => i)
+              .reverse()
+              .map((index) => {
+                const isSpent = index >= game.state.remaining
+                return (
+                  <div
+                    key={index}
+                    className={cn(
+                      "w-4 rounded-full transition-all duration-300",
+                      isSpent ? "bg-muted h-8" : "bg-primary shadow-primary/25 h-12 shadow-lg"
+                    )}
+                  />
+                )
+              })}
+          </div>
         </div>
-      )}
-    </div>
+
+        {/* Game Over Message */}
+        {game.isOver && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 space-y-4 text-center duration-500">
+            <p className="text-3xl font-bold tracking-wider uppercase">
+              {" "}
+              {game.isWon ? "🎉 Victory!" : "💀 Game Over"}
+            </p>
+            {game.isLost && (
+              <p className="text-muted-foreground text-2xl">
+                The word was: <span className="text-primary font-semibold uppercase">{word}</span>
+              </p>
+            )}
+            <Button onClick={game.reset} variant={"outline"}>
+              Play Again
+            </Button>
+          </div>
+        )}
+      </div>
+    </>
   )
 }
