@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
 import { games, type Game } from "@/games/registry"
 import { readStats } from "@/games/stats/store"
 import type { Stats } from "@/games/stats/types"
@@ -48,6 +49,8 @@ function RouteComponent() {
               Track your progress and performance across all daily games
             </p>
           </div>
+
+          <Separator />
 
           {/* prettier-ignore */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">

@@ -6,7 +6,9 @@ import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
-import { useReducer, useState } from "react"
+import { useMemo, useReducer, useState } from "react"
+import { GameTitleBar } from "./-components/game-title-bar"
+import { Separator } from "@/components/ui/separator"
 
 export const Route = createFileRoute("/games/scramble")({
   component: RouteComponent,
@@ -42,8 +44,6 @@ const puzzles: Puzzle[] = [
   { word: "window", hint: "See through glass" },
   { word: "pencil", hint: "Writing tool" },
 ]
-
-const maxAttempts = 4
 
 // ============================================================================
 // LOGIC (Reducer)
@@ -134,16 +134,14 @@ function RouteComponent() {
   // DAILY SEED
   const todayString = getTodayISOString()
   const todaySeed = getDailySeed(todayString)
-  const todayPuzzle = puzzles[todaySeed % puzzles.length]
 
   // GAME LOGIC
-  const todayHint = todayPuzzle.hint
-  const todayWord = todayPuzzle.word
-  const scrambledWord = seedSortWord(todayWord, todaySeed)
+  const { word, hint } = useMemo(() => puzzles[todaySeed % puzzles.length], [todaySeed])
+  const scrambledWord = seedSortWord(word, todaySeed)
+  const maxAttempts = 4
+  const game = useScrambleGame(word, maxAttempts)
 
-  const game = useScrambleGame(todayWord, maxAttempts)
-
-  // EFFECTS
+  // GAME HOOKS/EFFECTS
   useGamePersistence(game.state, game.hydrate, idbKey)
   useGameStats(game, idbKey)
 
@@ -167,93 +165,97 @@ function RouteComponent() {
   }
 
   return (
-    <div className="~h-screen flex items-center justify-center">
-      <div className="mt-8 space-y-8">
-        <div>
-          <p className="text-center text-xl uppercase">{todayHint}</p>
-        </div>
-
-        <div>
-          <div className="flex justify-center gap-2">
-            {scrambledWord.split("").map((char, i) => (
-              <div
-                key={`${i}-${char}`}
-                className="flex size-12 items-center justify-center border text-center text-2xl font-bold uppercase"
-              >
-                {char}
-              </div>
-            ))}
+    <>
+      <GameTitleBar title={"Scramble"} date={todayString} />
+      <Separator />
+      <div className="~h-screen flex items-center justify-center">
+        <div className="mt-8 space-y-8">
+          <div>
+            <p className="text-center text-xl uppercase">{hint}</p>
           </div>
-        </div>
 
-        <div>
-          <div className="space-y-4">
-            <Label htmlFor="input-word" className="sr-only">
-              Guess
-            </Label>
-            <Input
-              type="text"
-              value={inputWord}
-              id="input-word"
-              placeholder="TYPE YOUR GUESS..."
-              onChange={handleInputChange}
-              onKeyDown={handleInputKeyDown}
-              autoFocus
-              maxLength={todayWord.length}
-              disabled={game.isOver}
-            />
-            <Button
-              onClick={handleSubmit}
-              disabled={inputWord.trim().length === 0 || inputWord.length !== todayWord.length}
-              className="w-full"
-              variant={"outline"}
-            >
-              SUBMIT
-            </Button>
-          </div>
-        </div>
-
-        <div>
-          {/* LifeBar */}
-          <div className="flex items-center justify-center">
-            <div className="flex h-16 items-end gap-3">
-              {/* Reverse the bars for a better user experience */}
-              {Array.from({ length: maxAttempts }, (_, i) => i)
-                .reverse()
-                .map((index) => {
-                  const isSpent = index >= game.state.remaining
-                  return (
-                    <div
-                      key={index}
-                      className={cn(
-                        "w-4 rounded-full transition-all duration-300",
-                        isSpent ? "bg-muted h-8" : "bg-primary shadow-primary/25 h-12 shadow-lg"
-                      )}
-                    />
-                  )
-                })}
+          <div>
+            <div className="flex justify-center gap-2">
+              {scrambledWord.split("").map((char, i) => (
+                <div
+                  key={`${i}-${char}`}
+                  className="flex size-12 items-center justify-center border text-center text-2xl font-bold uppercase"
+                >
+                  {char}
+                </div>
+              ))}
             </div>
           </div>
-        </div>
 
-        <div>
-          {/* Game Over Message */}
-          {game.isOver && (
-            <div className="bg-card/50 animate-in fade-in slide-in-from-bottom-4 space-y-4 rounded-lg p-8 text-center duration-500">
-              <p className="text-3xl font-bold tracking-wider uppercase">
-                {game.isWon ? "🎉 Correct!" : "💀 Out of Guesses"}
-              </p>
-              <div className="space-y-2">
-                <p className="text-muted-foreground">The word was:</p>
-                <p className="text-3xl font-bold">{todayWord}</p>
-              </div>
-              <Button onClick={game.reset} variant={"outline"}>
-                Play Again
+          <div>
+            <div className="space-y-4">
+              <Label htmlFor="input-word" className="sr-only">
+                Guess
+              </Label>
+              <Input
+                type="text"
+                value={inputWord}
+                id="input-word"
+                placeholder="TYPE YOUR GUESS..."
+                onChange={handleInputChange}
+                onKeyDown={handleInputKeyDown}
+                autoFocus
+                maxLength={word.length}
+                disabled={game.isOver}
+              />
+              <Button
+                onClick={handleSubmit}
+                disabled={inputWord.trim().length === 0 || inputWord.length !== word.length}
+                className="w-full"
+                variant={"outline"}
+              >
+                SUBMIT
               </Button>
             </div>
-          )}
+          </div>
+
+          <div>
+            {/* LifeBar */}
+            <div className="flex items-center justify-center">
+              <div className="flex h-16 items-end gap-3">
+                {/* Reverse the bars for a better user experience */}
+                {Array.from({ length: maxAttempts }, (_, i) => i)
+                  .reverse()
+                  .map((index) => {
+                    const isSpent = index >= game.state.remaining
+                    return (
+                      <div
+                        key={index}
+                        className={cn(
+                          "w-4 rounded-full transition-all duration-300",
+                          isSpent ? "bg-muted h-8" : "bg-primary shadow-primary/25 h-12 shadow-lg"
+                        )}
+                      />
+                    )
+                  })}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            {/* Game Over Message */}
+            {game.isOver && (
+              <div className="~bg-card/50 animate-in fade-in slide-in-from-bottom-4 space-y-4 rounded-lg p-8 text-center duration-500">
+                <p className="text-3xl font-bold tracking-wider uppercase">
+                  {game.isWon ? "🎉 Correct!" : "💀 Out of Guesses"}
+                </p>
+                <div className="space-y-2">
+                  <p className="text-muted-foreground">The word was:</p>
+                  <p className="text-3xl font-bold">{word}</p>
+                </div>
+                <Button onClick={game.reset} variant={"outline"}>
+                  Play Again
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }

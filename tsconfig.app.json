@@ -28,5 +28,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "wordle-old.tsx", "spelling-bee-old.tsx", "connections-old.tsx", "stats-old.tsx"]
+  "include": ["src"]
 }

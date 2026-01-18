@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import { games } from "@/games/registry"
 import { readStats } from "@/games/stats/store"
 import type { Stats } from "@/games/stats/types"
@@ -18,11 +19,15 @@ function RouteComponent() {
   return (
     <div className="min-h-screen">
       <div className="container mx-auto px-4 py-12">
-        <div className="space-y-8">
+        <div className="space-y-12">
           <div className="text-center">
-            <h1 className="text-4xl font-bold">Games</h1>
-            <p className="text-muted-foreground text-lg">Track your daily progress and complete all challenges</p>
+            <h1 className="mb-6 text-6xl font-bold">Games</h1>
+            <p className="text-muted-foreground mx-auto mb-8 max-w-3xl text-xl">
+              Track your daily progress and complete all challenges
+            </p>
           </div>
+
+          <Separator />
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {data.map(({ game, stats }) => {
