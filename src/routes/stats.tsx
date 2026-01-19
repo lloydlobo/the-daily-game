@@ -44,8 +44,8 @@ function RouteComponent() {
       <div className="container mx-auto px-4 py-12">
         <div className="space-y-12">
           <div className="text-center">
-            <h1 className="mb-6 text-6xl font-bold">Statistics</h1>
-            <p className="text-muted-foreground mx-auto mb-8 max-w-3xl text-xl">
+            <h1 className="mb-6 text-3xl font-bold md:text-6xl">Statistics</h1>
+            <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-base md:text-lg">
               Track your progress and performance across all daily games
             </p>
           </div>

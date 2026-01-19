@@ -21,15 +21,15 @@ function RouteComponent() {
 
 function HeroSection() {
   return (
-    <div className="mb-16 text-center">
+    <div className="mb-12 text-center md:mb-16">
       <div className="mb-6 flex items-center justify-center gap-2">
         <Sparkles className="h-8 w-8 text-yellow-500" />
         <Badge variant="secondary" className="text-sm font-medium">
           Daily Brain Training
         </Badge>
       </div>
-      <h1 className="mb-6 text-6xl font-bold">The Daily Game</h1>
-      <p className="text-muted-foreground mx-auto mb-8 max-w-3xl text-xl">
+      <h1 className="mb-6 text-3xl font-bold md:text-6xl">The Daily Game</h1>
+      <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-base md:text-lg">
         Sharpen your mind with fresh daily puzzles! Challenge yourself with Wordle, Connections, Spelling Bee, and more.
         Track your progress, build streaks, and join thousands of players in the ultimate brain training experience.
       </p>
@@ -53,7 +53,7 @@ function HeroSection() {
 
 function FeaturesSection() {
   return (
-    <div className="mb-16 grid grid-cols-1 gap-6 md:grid-cols-3">
+    <div className="mb-12 grid grid-cols-1 gap-6 md:mb-16 md:grid-cols-3">
       <div className="text-center">
         <div className="mb-4 flex justify-center">
           <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900">
@@ -92,7 +92,7 @@ function FeaturesSection() {
 function CTASection() {
   return (
     <div className="text-center">
-      <div className="bg-card rounded-xl p-8 shadow-lg">
+      <div className="bg-card rounded-xl p-6 shadow-lg md:p-8">
         <div className="mb-4 flex items-center justify-center gap-2">
           <Badge variant="secondary" className="text-sm font-medium">
             ⏰ New Daily Challenges

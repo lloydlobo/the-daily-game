@@ -33,11 +33,11 @@ const puzzles: Puzzle[] = [
   { word: "blackhole", hint: "Gravitational pull" },
   { word: "nebula", hint: "Gas and dust" },
   { word: "quasar", hint: "Bright star" },
-  { word: "supernova", hint: "Explosion" },
   { word: "guitar", hint: "Musical instrument" },
   { word: "python", hint: "Programming language" },
   { word: "castle", hint: "Medieval fortress" },
   { word: "forest", hint: "Many trees" },
+  { word: "supernova", hint: "Explosion" },
   { word: "rocket", hint: "Goes to space" },
   { word: "puzzle", hint: "Brain teaser" },
   { word: "orange", hint: "Citrus fruit" },
@@ -121,8 +121,10 @@ const seedSortWord = (word: string, seed: number): string => {
 
 const mulberry32 = (seed: number) => {
   return () => {
-    seed = (seed + 0x6d2b79f5) * 0x6d2b79f5
-    return (seed >> 0) / 0x100000000
+    seed += 0x6d2b79f5
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
 
@@ -168,23 +170,21 @@ function RouteComponent() {
     <>
       <GameTitleBar title={"Scramble"} date={todayString} />
       <Separator />
-      <div className="~h-screen flex items-center justify-center">
-        <div className="mt-8 space-y-8">
+      <div className="flex min-h-[80vh] items-center justify-center p-4">
+        <div className="mt-8 w-full max-w-md space-y-8">
           <div>
             <p className="text-center text-xl uppercase">{hint}</p>
           </div>
 
-          <div>
-            <div className="flex justify-center gap-2">
-              {scrambledWord.split("").map((char, i) => (
-                <div
-                  key={`${i}-${char}`}
-                  className="flex size-12 items-center justify-center border text-center text-2xl font-bold uppercase"
-                >
-                  {char}
-                </div>
-              ))}
-            </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            {scrambledWord.split("").map((char, i) => (
+              <div
+                key={`${i}-${char}`}
+                className="flex size-10 items-center justify-center rounded-md border text-center text-lg font-bold uppercase"
+              >
+                {char}
+              </div>
+            ))}
           </div>
 
           <div>
@@ -217,7 +217,7 @@ function RouteComponent() {
           <div>
             {/* LifeBar */}
             <div className="flex items-center justify-center">
-              <div className="flex h-16 items-end gap-3">
+              <div className="flex h-16 items-end gap-1 sm:gap-3">
                 {/* Reverse the bars for a better user experience */}
                 {Array.from({ length: maxAttempts }, (_, i) => i)
                   .reverse()
@@ -227,8 +227,8 @@ function RouteComponent() {
                       <div
                         key={index}
                         className={cn(
-                          "w-4 rounded-full transition-all duration-300",
-                          isSpent ? "bg-muted h-8" : "bg-primary shadow-primary/25 h-12 shadow-lg"
+                          "w-2 rounded-full transition-all duration-300 sm:w-4",
+                          isSpent ? "bg-muted h-6 sm:h-8" : "bg-primary shadow-primary/25 h-10 shadow-lg sm:h-12"
                         )}
                       />
                     )
