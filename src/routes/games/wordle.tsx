@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import validWordleWords from "@/data/wordle/valid-wordle-words-frequencies-sorted.txt?raw" // See: https://gist.github.com/kelleyglenn/4a2337865a1504de4ae4aca2bde81f28
 import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
@@ -10,29 +9,28 @@ import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import React, { useReducer, useState } from "react"
+import { validWordleWordsSet } from "@/data/wordle/constants"
 
 export const Route = createFileRoute("/games/wordle")({
   component: RouteComponent,
   loader: () => {
-    const words = validWordleWords
-      .split("\n")
-      .map((w) => w.trim())
-      .filter(Boolean)
     const date = getTodayISOString()
+    const wordleWord = Array.from(validWordleWordsSet)[getDailySeed(date) % validWordleWordsSet.size]
     return {
-      wordleWord: words[getDailySeed(date) % words.length],
-      wordList: new Set(words),
+      wordleWord,
+      wordleWordsSet: validWordleWordsSet,
       maxAttempts: 6,
       date,
     }
   },
-  errorComponent: () => (
+  errorComponent: ({ error }) => (
     <>
       <GameTitleBar title="Wordle" date={getTodayISOString()} />
       <Separator />
       <div className="flex min-h-[80vh] items-center justify-center p-4">
         <div className="mt-8 w-full max-w-md space-y-8">
           <p>Something went wrong</p>
+          <p>{error.message}</p>
         </div>
       </div>
     </>
@@ -68,7 +66,7 @@ const useGameWordle = (wordleWord: string, maxAttempts: number, initialState?: G
   const [state, dispatch] = useReducer(reducerFn, initialState ?? createInitialGameState())
 
   const isWon = state.lastGuessedWord === wordleWord
-  const isLost = state.guesses.length > maxAttempts
+  const isLost = state.guesses.length >= maxAttempts && !isWon
   const isOver = isWon || isLost
 
   const guess = (word: string) => dispatch({ type: "guess", word })
@@ -79,7 +77,7 @@ const useGameWordle = (wordleWord: string, maxAttempts: number, initialState?: G
 }
 
 function RouteComponent() {
-  const { wordleWord, wordList, maxAttempts, date } = Route.useLoaderData()
+  const { wordleWord, wordleWordsSet, maxAttempts, date } = Route.useLoaderData()
 
   const game = useGameWordle(wordleWord, maxAttempts)
 
@@ -87,11 +85,18 @@ function RouteComponent() {
   useGameStats(game, idbKey)
 
   const [inputWord, setInputWord] = useState("")
+  const [isInvalidWord, setIsInvalidWord] = useState(false)
   const handleSubmit = () => {
-    if (inputWord.trim().length != wordleWord.length) return
-    if (game.state.guesses.includes(inputWord.trim())) return
-    if (!wordList.has(inputWord.trim())) return
-    game.guess(inputWord.trim().toLowerCase())
+    const word = inputWord.trim().toLowerCase()
+    if (!isValidGuess(word, wordleWord) || game.state.guesses.includes(word) || !wordleWordsSet.has(word)) {
+      setIsInvalidWord(true)
+      setTimeout(() => {
+        setIsInvalidWord(false)
+        setInputWord("")
+      }, 1500)
+      return
+    }
+    game.guess(word)
     setInputWord("")
   }
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => setInputWord(e.target.value)
@@ -103,34 +108,44 @@ function RouteComponent() {
       <Separator />
       <div className="flex min-h-[70vh] items-center justify-center p-4">
         <div className="mt-8 w-full max-w-md space-y-8">
-          <div className="mx-auto flex w-fit flex-col justify-center gap-1.5 uppercase">
+          {/* Wordle Game Grid */}
+          <div
+            role="grid"
+            aria-rowcount={maxAttempts}
+            aria-colcount={wordleWord.length}
+            className="mx-auto flex w-fit flex-col justify-center gap-1.5 uppercase"
+          >
             {Array(maxAttempts)
               .fill("")
               .map((_, i) => (
-                <div key={`row-${i}`} className="flex gap-1.5">
+                <div role="row" key={`row-${i}`} className="flex gap-1.5">
                   {Array(wordleWord.length)
                     .fill("")
-                    .map((_, j) => (
-                      <div
-                        key={`col-${j}`}
-                        className={cn("flex size-14 items-center justify-center border", {
-                          "bg-green-500": game.state.guesses.length > i && game.state.guesses[i][j] === wordleWord[j], // matches
-                          "bg-yellow-500":
-                            game.state.guesses.length > i &&
-                            game.state.guesses[i][j] != wordleWord[j] &&
-                            wordleWord.includes(game.state.guesses[i][j]),
-                          "bg-gray-500":
-                            game.state.guesses.length > i && !wordleWord.includes(game.state.guesses[i][j]),
-                        })}
-                      >
-                        {game.state.guesses.length > i ? game.state.guesses[i][j] : " "}
-                      </div>
-                    ))}
+                    .map((_, j) => {
+                      const letter = game.state.guesses[i]?.[j] ?? ""
+                      const status: LetterStatus = getLetterStatus(letter, wordleWord[j], wordleWord)
+                      const statusClass = statusClasses[status]
+                      const statusDescription = statusDescriptions[status]
+                      return (
+                        <div
+                          key={`gridcell-${j}`}
+                          role="gridcell"
+                          aria-colindex={j + 1}
+                          aria-rowindex={i + 1}
+                          aria-label={`Row ${i + 1}, Column ${j + 1}, ${statusDescription}`}
+                          aria-live="polite"
+                          className={cn("flex size-14 items-center justify-center border", statusClass)}
+                        >
+                          {letter || " "}
+                        </div>
+                      )
+                    })}
                 </div>
               ))}
           </div>
 
-          <div className="space-y-4">
+          {/* Game Input */}
+          <div className="~w-fit ~mx-auto space-y-4">
             <Label htmlFor="input-word" className="sr-only">
               Guess
             </Label>
@@ -145,14 +160,13 @@ function RouteComponent() {
               onKeyDown={handleInputKeyDown}
               placeholder="TYPE YOUR GUESS..."
               disabled={game.isOver}
-              className="uppercase"
+              className={cn(
+                "placeholder:text-muted-foreground/50 text-center text-[1.125rem]! tracking-widest uppercase placeholder:text-xs",
+                isInvalidWord &&
+                  "focus-visible:border-destructive focus-visible:text-destructive border-destructive text-destructive animate-bounce transition-all"
+              )}
             />
-            <Button
-              disabled={game.isOver || inputWord.trim().length != wordleWord.length || !wordList.has(inputWord.trim())}
-              className="w-full"
-              variant="outline"
-              onClick={handleSubmit}
-            >
+            <Button disabled={game.isOver} className="w-full" variant="outline" onClick={handleSubmit}>
               GUESS
             </Button>
           </div>
@@ -195,3 +209,29 @@ function RouteComponent() {
     </>
   )
 }
+
+function isValidGuess(word: string, wordleWord: string) {
+  return /^[a-z]+$/i.test(word.trim()) && word.trim().length === wordleWord.length
+}
+
+type LetterStatus = "correct" | "misplaced" | "incorrect" | "empty"
+
+function getLetterStatus(letter: string, targetLetter: string, targetWord: string): LetterStatus {
+  if (letter === targetLetter) return "correct"
+  if (letter && targetWord.includes(letter)) return "misplaced"
+  return letter ? "incorrect" : "empty"
+}
+
+const statusClasses: Record<LetterStatus, string> = {
+  correct: "bg-green-500 dark:bg-green-800",
+  misplaced: "bg-yellow-300 dark:bg-yellow-800",
+  incorrect: "bg-muted",
+  empty: "bg-transparent",
+} as const
+
+const statusDescriptions: Record<LetterStatus, string> = {
+  correct: "Correct letter in correct position",
+  misplaced: "Correct letter in wrong position",
+  incorrect: "Letter not in word",
+  empty: "Not guessed yet",
+} as const
