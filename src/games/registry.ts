@@ -13,21 +13,9 @@ export const games = [
     path: "/games/scramble",
     isDaily: true,
   }),
-  // game({ id: "wordle", name: "Wordle", description: "Guess the word", path: "/games/wordle", isDaily: true }),
-  // game({
-  //   id: "connections",
-  //   name: "Connections",
-  //   description: "Guess the word",
-  //   path: "/games/connections",
-  //   isDaily: true,
-  // }),
-  // game({
-  //   id: "spelling-bee",
-  //   name: "Spelling Bee",
-  //   description: "Guess the word",
-  //   path: "/games/spelling-bee",
-  //   isDaily: true,
-  // }),
+  game({ id: "wordle", name: "Wordle", description: "Guess the word", path: "/games/wordle", isDaily: true }),
+  // game({ id: "connections", name: "Connections", description: "Group words by their common thread", path: "/games/connections", isDaily: true, }),
+  // game({ id: "spelling-bee", name: "Spelling Bee", description: "Guess the word", path: "/games/spelling-bee", isDaily: true, }),
 ] as const satisfies readonly {
   id: string
   name: string

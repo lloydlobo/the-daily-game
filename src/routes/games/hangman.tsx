@@ -1,12 +1,12 @@
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
+import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useMemo, useReducer } from "react"
-import { GameTitleBar } from "./-components/game-title-bar"
-import { Separator } from "@/components/ui/separator"
 
 export const Route = createFileRoute("/games/hangman")({
   component: RouteComponent,

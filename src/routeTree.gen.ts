@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as GamesIndexRouteImport } from './routes/games/index'
+import { Route as GamesWordleRouteImport } from './routes/games/wordle'
 import { Route as GamesScrambleRouteImport } from './routes/games/scramble'
 import { Route as GamesHangmanRouteImport } from './routes/games/hangman'
 
@@ -30,6 +31,11 @@ const GamesIndexRoute = GamesIndexRouteImport.update({
   path: '/games/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesWordleRoute = GamesWordleRouteImport.update({
+  id: '/games/wordle',
+  path: '/games/wordle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GamesScrambleRoute = GamesScrambleRouteImport.update({
   id: '/games/scramble',
   path: '/games/scramble',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/stats': typeof StatsRoute
   '/games/hangman': typeof GamesHangmanRoute
   '/games/scramble': typeof GamesScrambleRoute
+  '/games/wordle': typeof GamesWordleRoute
   '/games': typeof GamesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/stats': typeof StatsRoute
   '/games/hangman': typeof GamesHangmanRoute
   '/games/scramble': typeof GamesScrambleRoute
+  '/games/wordle': typeof GamesWordleRoute
   '/games': typeof GamesIndexRoute
 }
 export interface FileRoutesById {
@@ -61,19 +69,33 @@ export interface FileRoutesById {
   '/stats': typeof StatsRoute
   '/games/hangman': typeof GamesHangmanRoute
   '/games/scramble': typeof GamesScrambleRoute
+  '/games/wordle': typeof GamesWordleRoute
   '/games/': typeof GamesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/stats' | '/games/hangman' | '/games/scramble' | '/games'
+  fullPaths:
+    | '/'
+    | '/stats'
+    | '/games/hangman'
+    | '/games/scramble'
+    | '/games/wordle'
+    | '/games'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/stats' | '/games/hangman' | '/games/scramble' | '/games'
+  to:
+    | '/'
+    | '/stats'
+    | '/games/hangman'
+    | '/games/scramble'
+    | '/games/wordle'
+    | '/games'
   id:
     | '__root__'
     | '/'
     | '/stats'
     | '/games/hangman'
     | '/games/scramble'
+    | '/games/wordle'
     | '/games/'
   fileRoutesById: FileRoutesById
 }
@@ -82,6 +104,7 @@ export interface RootRouteChildren {
   StatsRoute: typeof StatsRoute
   GamesHangmanRoute: typeof GamesHangmanRoute
   GamesScrambleRoute: typeof GamesScrambleRoute
+  GamesWordleRoute: typeof GamesWordleRoute
   GamesIndexRoute: typeof GamesIndexRoute
 }
 
@@ -108,6 +131,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/wordle': {
+      id: '/games/wordle'
+      path: '/games/wordle'
+      fullPath: '/games/wordle'
+      preLoaderRoute: typeof GamesWordleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/games/scramble': {
       id: '/games/scramble'
       path: '/games/scramble'
@@ -130,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatsRoute: StatsRoute,
   GamesHangmanRoute: GamesHangmanRoute,
   GamesScrambleRoute: GamesScrambleRoute,
+  GamesWordleRoute: GamesWordleRoute,
   GamesIndexRoute: GamesIndexRoute,
 }
 export const routeTree = rootRouteImport

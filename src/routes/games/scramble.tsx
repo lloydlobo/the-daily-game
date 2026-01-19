@@ -1,14 +1,14 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
 import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
+import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import { useMemo, useReducer, useState } from "react"
-import { GameTitleBar } from "./-components/game-title-bar"
-import { Separator } from "@/components/ui/separator"
 
 export const Route = createFileRoute("/games/scramble")({
   component: RouteComponent,
@@ -143,7 +143,7 @@ function RouteComponent() {
   const maxAttempts = 4
   const game = useScrambleGame(word, maxAttempts)
 
-  // GAME HOOKS/EFFECTS
+  // GAME EFFECTS
   useGamePersistence(game.state, game.hydrate, idbKey)
   useGameStats(game, idbKey)
 
@@ -152,7 +152,7 @@ function RouteComponent() {
 
   const handleSubmit = () => {
     if (inputWord.trim().length === 0) return
-    game.guess(inputWord)
+    game.guess(inputWord.toLowerCase())
     setInputWord("")
   }
 
@@ -207,7 +207,7 @@ function RouteComponent() {
                 onClick={handleSubmit}
                 disabled={inputWord.trim().length === 0 || inputWord.length !== word.length}
                 className="w-full"
-                variant={"outline"}
+                variant="outline"
               >
                 SUBMIT
               </Button>
@@ -249,7 +249,7 @@ function RouteComponent() {
                   <p className="text-3xl font-bold">{word}</p>
                 </div>
                 <Button onClick={game.reset} variant={"outline"}>
-                  Play Again
+                  PLAY AGAIN
                 </Button>
               </div>
             )}
