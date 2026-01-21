@@ -5,13 +5,16 @@ import { Separator } from "@/components/ui/separator"
 import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
+import { RouteErrorComponent } from "@/routes/games/-components/route-error-component"
 import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
+import { mulberry32 } from "@/utils/prng"
 import { createFileRoute } from "@tanstack/react-router"
 import { useMemo, useReducer, useState } from "react"
 
 export const Route = createFileRoute("/games/scramble")({
   component: RouteComponent,
+  errorComponent: ({ error }) => <RouteErrorComponent error={error} title={"Scramble"} />,
 })
 
 // ============================================================================
@@ -117,15 +120,6 @@ const seedSortWord = (word: string, seed: number): string => {
     ;[chars[i], chars[j]] = [chars[j], chars[i]]
   }
   return chars.join("")
-}
-
-const mulberry32 = (seed: number) => {
-  return () => {
-    seed += 0x6d2b79f5
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 // ============================================================================

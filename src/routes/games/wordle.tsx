@@ -5,82 +5,32 @@ import { Separator } from "@/components/ui/separator"
 import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
+import { RouteErrorComponent } from "@/routes/games/-components/route-error-component"
 import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import React, { useReducer, useState } from "react"
-import { validWordleWordsSet } from "@/data/wordle/constants"
 
 export const Route = createFileRoute("/games/wordle")({
   component: RouteComponent,
-  loader: () => {
+  errorComponent: ({ error }) => <RouteErrorComponent error={error} title={"Wordle"} />,
+  loader: async () => {
+    const { validWordleWordsSet: wordsSet } = await import("@/data/wordle/constants")
     const date = getTodayISOString()
-    const wordleWord = Array.from(validWordleWordsSet)[getDailySeed(date) % validWordleWordsSet.size]
+    const wordleWord = Array.from(wordsSet)[getDailySeed(date) % wordsSet.size]
     return {
       wordleWord,
-      wordleWordsSet: validWordleWordsSet,
+      wordleWordsSet: wordsSet,
       maxAttempts: 6,
       date,
     }
   },
-  errorComponent: ({ error }) => (
-    <>
-      <GameTitleBar title="Wordle" date={getTodayISOString()} />
-      <Separator />
-      <div className="flex min-h-[80vh] items-center justify-center p-4">
-        <div className="mt-8 w-full max-w-md space-y-8">
-          <p>Something went wrong</p>
-          <p>{error.message}</p>
-        </div>
-      </div>
-    </>
-  ),
 })
-
-const idbKey = "wordle"
-
-type GameState = {
-  guesses: string[]
-  lastGuessedWord: string
-}
-
-type GameAction = { type: "guess"; word: string } | { type: "reset" } | { type: "hydrate"; state: GameState }
-
-const createInitialGameState = (): GameState => ({ guesses: [], lastGuessedWord: "" })
-
-function reducerFn(state: GameState, action: GameAction): GameState {
-  switch (action.type) {
-    case "guess":
-      return {
-        guesses: [...state.guesses, action.word.trim().toLowerCase()],
-        lastGuessedWord: action.word.trim().toLowerCase(),
-      }
-    case "hydrate":
-      return action.state
-    case "reset":
-      return createInitialGameState()
-  }
-}
-
-const useGameWordle = (wordleWord: string, maxAttempts: number, initialState?: GameState) => {
-  const [state, dispatch] = useReducer(reducerFn, initialState ?? createInitialGameState())
-
-  const isWon = state.lastGuessedWord === wordleWord
-  const isLost = state.guesses.length >= maxAttempts && !isWon
-  const isOver = isWon || isLost
-
-  const guess = (word: string) => dispatch({ type: "guess", word })
-  const hydrate = (state: GameState) => dispatch({ type: "hydrate", state })
-  const reset = () => dispatch({ type: "reset" })
-
-  return { state, isWon, isLost, isOver, guess, hydrate, reset }
-}
 
 function RouteComponent() {
   const { wordleWord, wordleWordsSet, maxAttempts, date } = Route.useLoaderData()
 
   const game = useGameWordle(wordleWord, maxAttempts)
-
   useGamePersistence(game.state, game.hydrate, idbKey)
   useGameStats(game, idbKey)
 
@@ -208,6 +158,45 @@ function RouteComponent() {
       </div>
     </>
   )
+}
+
+const idbKey = "wordle"
+
+type GameState = {
+  guesses: string[]
+  lastGuessedWord: string
+}
+
+type GameAction = { type: "guess"; word: string } | { type: "reset" } | { type: "hydrate"; state: GameState }
+
+const createInitialGameState = (): GameState => ({ guesses: [], lastGuessedWord: "" })
+
+function reducerFn(state: GameState, action: GameAction): GameState {
+  switch (action.type) {
+    case "guess":
+      return {
+        guesses: [...state.guesses, action.word.trim().toLowerCase()],
+        lastGuessedWord: action.word.trim().toLowerCase(),
+      }
+    case "reset":
+      return createInitialGameState()
+    case "hydrate":
+      return action.state
+  }
+}
+
+const useGameWordle = (wordleWord: string, maxAttempts: number, initialState?: GameState) => {
+  const [state, dispatch] = useReducer(reducerFn, initialState ?? createInitialGameState())
+
+  const isWon = state.lastGuessedWord === wordleWord
+  const isLost = state.guesses.length >= maxAttempts && !isWon
+  const isOver = isWon || isLost
+
+  const guess = (word: string) => dispatch({ type: "guess", word })
+  const hydrate = (state: GameState) => dispatch({ type: "hydrate", state })
+  const reset = () => dispatch({ type: "reset" })
+
+  return { state, isWon, isLost, isOver, guess, hydrate, reset }
 }
 
 function isValidGuess(word: string, wordleWord: string) {

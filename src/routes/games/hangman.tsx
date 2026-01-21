@@ -4,12 +4,14 @@ import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
 import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
+import { RouteErrorComponent } from "@/routes/games/-components/route-error-component"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useMemo, useReducer } from "react"
 
 export const Route = createFileRoute("/games/hangman")({
   component: RouteComponent,
+  errorComponent: ({ error }) => <RouteErrorComponent error={error} title={"Hangman"} />,
 })
 
 // ============================================================================
