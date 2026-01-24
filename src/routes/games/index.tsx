@@ -29,14 +29,14 @@ function RouteComponent() {
 
           <Separator />
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {data.map(({ game, stats }) => {
               const isPlayedToday = stats?.lastPlayedDate ? stats.lastPlayedDate === getTodayISOString() : false
 
               return (
                 <Link key={game.id} to={game.path}>
-                  <Card className="group">
-                    <CardHeader>
+                  <Card className="group h-full">
+                    <CardHeader className="flex-1">
                       <div className="mb-3 flex items-center justify-between">
                         <CardTitle>{game.name}</CardTitle>
                         {game.isDaily && (
@@ -47,17 +47,17 @@ function RouteComponent() {
                       </div>
                       <CardDescription className="line-clamp-2 leading-relaxed">{game.description}</CardDescription>
                     </CardHeader>
-                    <CardFooter>
+                    <CardFooter className="mt-auto">
                       <CardAction>
                         {isPlayedToday ? (
                           <span className="flex items-center justify-center gap-2">
                             Played Today
-                            <CheckCircleIcon className="text-chart-1 size-4 transition-opacity ease-out" />
+                            <CheckCircleIcon className="size-4 opacity-50 transition-all ease-out group-hover:scale-90 group-hover:opacity-100" />
                           </span>
                         ) : (
                           <span className="flex items-center justify-center gap-2">
                             Play Now
-                            <Zap className="size-4 opacity-0 transition-opacity ease-out group-hover:opacity-100" />
+                            <Zap className="size-4 opacity-50 transition-all ease-out group-hover:scale-90 group-hover:opacity-100" />
                           </span>
                         )}
                       </CardAction>

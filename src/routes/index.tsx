@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Brain, Sparkles, TrendingUp, Trophy, Users, Zap } from "lucide-react"
+import { Brain, Sparkles, TrendingUp, Trophy, Zap } from "lucide-react"
 
 export const Route = createFileRoute("/")({
   component: RouteComponent,
@@ -30,8 +30,8 @@ function HeroSection() {
       </div>
       <h1 className="mb-6 text-3xl font-bold md:text-6xl">The Daily Game</h1>
       <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-base md:text-lg">
-        Sharpen your mind with fresh daily puzzles! Challenge yourself with Wordle, Connections, Spelling Bee, and more.
-        Track your progress, build streaks, and join thousands of players in the ultimate brain training experience.
+        Sharpen your mind with fresh daily puzzles! Challenge yourself with Wordle, Scramble, Hangman, and more. Track
+        your progress and build streaks in the ultimate brain training experience.
       </p>
       <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
         <Link to="/games">
@@ -79,11 +79,13 @@ function FeaturesSection() {
       <div className="text-center">
         <div className="mb-4 flex justify-center">
           <div className="rounded-full bg-purple-100 p-3 dark:bg-purple-900">
-            <Users className="h-8 w-8 text-purple-600 dark:text-purple-300" />
+            <Sparkles className="h-8 w-8 text-purple-600 dark:text-purple-300" />
           </div>
         </div>
-        <h3 className="mb-2 text-lg font-semibold">Join the Community</h3>
-        <p className="text-muted-foreground">Connect with puzzle enthusiasts and share your daily achievements</p>
+        <h3 className="mb-2 text-lg font-semibold">Fresh Every Day</h3>
+        <p className="text-muted-foreground">
+          Enjoy new puzzles and challenges daily, keeping the experience exciting and unpredictable
+        </p>
       </div>
     </div>
   )

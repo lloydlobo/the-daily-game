@@ -196,6 +196,7 @@ function RouteComponent() {
                 autoFocus
                 maxLength={word.length}
                 disabled={game.isOver}
+                className="placeholder:text-muted-foreground/50 text-center text-xl! tracking-widest uppercase placeholder:text-sm"
               />
               <Button
                 onClick={handleSubmit}

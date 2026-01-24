@@ -5,8 +5,8 @@ import { games } from "@/games/registry"
 import { useGamePersistence } from "@/hooks/persistence/useGamePersistence"
 import { useGameStats } from "@/hooks/stats/useGameStats"
 import { cn } from "@/lib/utils"
-import { RouteErrorComponent } from "@/routes/games/-components/route-error-component"
 import { GameTitleBar } from "@/routes/games/-components/game-title-bar"
+import { RouteErrorComponent } from "@/routes/games/-components/route-error-component"
 import { getDailySeed, getTodayISOString } from "@/utils/date"
 import { seededSattoloDerangement, seededShuffle } from "@/utils/permutations"
 import { createFileRoute } from "@tanstack/react-router"
@@ -51,6 +51,7 @@ export const Route = createFileRoute("/games/punchline")({
 function RouteComponent() {
   const { gameConfig, date, puzzleEntries, shuffledPuzzleEntries, maxAttempts } = Route.useLoaderData()
 
+  // NOTE: Reading the humor quickly is the skill.
   const game = useGamePunchline(puzzleEntries, shuffledPuzzleEntries, maxAttempts)
   useGamePersistence(game.state, game.hydrate, idbKey)
   useGameStats(game, idbKey)
@@ -206,8 +207,9 @@ function reducerFn(state: GameState, action: GameAction) {
   switch (action.type) {
     case "guess":
       if (state.remaining <= 0) return state
-      const current = state.entries.find((e) => e.setup === action.setup)
-      if (!current || current.solvedSetup) return state
+
+      const correctEntry = state.entries.find((e) => e.setup === action.setup)
+      if (!correctEntry || correctEntry.solvedSetup) return state
       const entry = action.puzzleEntries.find((entry) => entry.setup === action.setup)
       if (!entry) return state
       const isCorrect = entry.punchline === action.punchline

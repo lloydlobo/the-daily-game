@@ -111,7 +111,7 @@ function RouteComponent() {
               placeholder="TYPE YOUR GUESS..."
               disabled={game.isOver}
               className={cn(
-                "placeholder:text-muted-foreground/50 text-center text-[1.125rem]! tracking-widest uppercase placeholder:text-xs",
+                "placeholder:text-muted-foreground/50 text-center text-xl! tracking-widest uppercase placeholder:text-sm",
                 isInvalidWord &&
                   "focus-visible:border-destructive focus-visible:text-destructive border-destructive text-destructive animate-bounce transition-all"
               )}
